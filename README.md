@@ -115,6 +115,55 @@ the **Codex** section. Send a first message so a new conversation is persisted
 and shows up in the list. If the shared daemon isn't running, start it with
 `codex app-server daemon start`.
 
+## Codex from your phone
+
+The session list has a dedicated **Codex** section. Open a conversation to
+continue it from your phone: messages and tool events stream into the chat, a
+**Stop** button interrupts the current turn, and permission requests and the
+agent's questions show up right in the app. Create a new session by choosing
+**Codex** and a project folder. Images are sent as attachments; other files are
+sent as paths the agent can open inside the project folder.
+
+The app connects to an **already-running Codex app-server daemon** over its
+local Unix socket (default `~/.codex/app-server-control/app-server-control.sock`;
+override with `CLAUDE_MOBILE_CODEX_SOCKET` in `~/.config/claude-mobile/env`). It
+reuses your existing Codex auth — no separate API key. The protocol is verified
+against Codex **0.160.0**. The app never starts or restarts the daemon; if it's
+unavailable the Codex section shows an error and Claude keeps working.
+
+**Drive the same live agent from both PC and phone.** When the computer and the
+phone talk to the same app-server, both clients receive the same conversation's
+events — answering a permission prompt on one clears it on the other. A
+conversation busy in another process reports a connection error rather than
+forking; Codex itself blocks a second writer within one Codex home.
+
+Codex runs through the chat; the Terminal tab is for Claude sessions with a real
+tmux session. A few special MCP requests (user verification, complex forms) may
+still need the desktop, but simple forms, agent questions, and command/file
+permissions all work from the phone. Push and delayed Telegram notifications use
+your existing settings and link straight into the Codex conversation.
+
+### Mobile Codex chat niceties
+
+- **Per-conversation drafts.** Typed text and staged attachments are saved on
+  the device per conversation; they survive a trip to the Files tab and a page
+  reload, and clear once sent.
+- **No scroll-jank.** New events don't yank you to the bottom while you read
+  history; a **↓ New messages** button jumps back.
+- **Favorite-folder actions:** *Claude*, *Codex* (the folder's latest
+  conversation), and *+ Codex* (a new one).
+- **Search, filter, pin.** Find Codex conversations by title, preview text, or
+  folder; filter by working / waiting-for-you; star to pin. Pins and list
+  options are saved on the device.
+- **Live status** shows the running command or tool. Sending a message mid-turn
+  steers the current task (`turn/steer`) — no separate queue.
+- **Multi-file attach:** up to 10 files per message (≤20 MB each), with image
+  thumbnails and remove-before-send.
+- **Copy** the whole answer, or an individual code block.
+- **Files → In conversation** lists successful changes from the conversation's
+  history (handles renames, marks deletions); view and download files within the
+  project folder, showing their current on-disk content.
+
 ## Deployment (rootless, Tailscale)
 
 A production setup that needs no root and no systemd: a user process kept alive
