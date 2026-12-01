@@ -8,6 +8,7 @@ import { approvalChoices, activityText, formContent } from '../codex-model.js';
 import { codexState } from '../codex-state.js';
 import { keyedList } from '../keyed-list.js';
 import { codexHeader, downloadLink } from './files.js';
+import { t } from '../i18n.js';
 
 // A Codex file change as the same coloured diff card Claude's edits get: `diff` is a unified
 // diff for edits, or the plain new content for a freshly added file.
@@ -29,21 +30,21 @@ export function renderCodex(root, { id }) {
   let unread = false;
   const expanded = new Set();
   const title = h('h1', {}, 'Codex');
-  const status = h('div', { class: 'status-line' }, 'Подключаемся к Codex…');
+  const status = h('div', { class: 'status-line' }, t('Подключаемся к Codex…'));
   const offline = h('div', { class: 'offline', hidden: true });
   const messages = h('div', { class: 'messages' });
   const jumpButton = h('button', { class: 'jump-latest', hidden: true, onclick: () => {
     messages.scrollTop = messages.scrollHeight; unread = false; updateJump();
-  } }, '↓ В конец');
+  } }, t('↓ В конец'));
   messages.addEventListener('scroll', updateJump, { passive: true });
   const requests = h('div', { class: 'permission codex-requests', hidden: true });
   const files = h('div', { class: 'quick-chips' });
-  const textarea = h('textarea', { rows: '1', placeholder: 'Сообщение Codex…', 'aria-label': 'Сообщение Codex', oninput: () => { grow(); saveDraft(); } });
+  const textarea = h('textarea', { rows: '1', placeholder: t('Сообщение Codex…'), 'aria-label': t('Сообщение Codex'), oninput: () => { grow(); saveDraft(); } });
   textarea.value = draft.text;
-  const sendButton = h('button', { class: 'icon-btn', 'aria-label': 'Отправить', onclick: send, disabled: true }, '➤');
-  const stopButton = h('button', { class: 'danger', onclick: interrupt, disabled: true }, 'Стоп');
+  const sendButton = h('button', { class: 'icon-btn', 'aria-label': t('Отправить'), onclick: send, disabled: true }, '➤');
+  const stopButton = h('button', { class: 'danger', onclick: interrupt, disabled: true }, t('Стоп'));
   const fileInput = h('input', { type: 'file', multiple: true, hidden: true, onchange: upload });
-  const attachButton = h('button', { class: 'icon-btn', 'aria-label': 'Прикрепить файл', onclick: () => fileInput.click(), disabled: true }, '📎');
+  const attachButton = h('button', { class: 'icon-btn', 'aria-label': t('Прикрепить файл'), onclick: () => fileInput.click(), disabled: true }, '📎');
   root.append(h('div', { class: 'screen' },
     codexHeader(id, 'chat', title),
     status, offline, h('div', { class: 'codex-feed' }, messages, jumpButton), requests,
@@ -67,7 +68,7 @@ export function renderCodex(root, { id }) {
     const bottom = nearBottom();
     if (bottom) unread = false;
     jumpButton.hidden = bottom;
-    jumpButton.textContent = unread ? '↓ Новые сообщения' : '↓ В конец';
+    jumpButton.textContent = unread ? t('↓ Новые сообщения') : t('↓ В конец');
   }
 
   function grow() {
@@ -75,14 +76,14 @@ export function renderCodex(root, { id }) {
     textarea.style.height = `${Math.min(textarea.scrollHeight, 160)}px`;
   }
   function itemView(item) {
-    if (item.kind === 'empty') return h('p', { class: 'empty' }, 'Отправьте сообщение, чтобы начать разговор.');
+    if (item.kind === 'empty') return h('p', { class: 'empty' }, t('Отправьте сообщение, чтобы начать разговор.'));
     if (item.kind === 'diff') return h('details', { class: 'tool', ontoggle: (event) => {
       if (event.currentTarget.open) expanded.add(item.id); else expanded.delete(item.id);
-    }, open: expanded.has(item.id) }, h('summary', { class: 'tool-head' }, 'Изменения файлов'), h('div', { class: 'tool-body' }, outputView(item.text)));
+    }, open: expanded.has(item.id) }, h('summary', { class: 'tool-head' }, t('Изменения файлов')), h('div', { class: 'tool-body' }, outputView(item.text)));
     if (item.kind === 'user') return h('div', { class: 'bubble user' }, item.text);
     if (item.kind === 'notice') return h('div', { class: `notice${item.isError ? ' error' : ''}` }, item.text);
     if (item.kind === 'assistant') return h('div', { class: 'bubble assistant md' }, renderMarkdown(item.text || ''),
-      h('button', { class: 'copy-answer', onclick: () => copy(item.text || '') }, 'Копировать ответ'));
+      h('button', { class: 'copy-answer', onclick: () => copy(item.text || '') }, t('Копировать ответ')));
     const open = expanded.has(item.id);
     const body = [];
     if (item.image) body.push(h('img', { class: 'codex-image', src: `${base}/image?item=${encodeURIComponent(item.id)}`, alt: item.input?.prompt || '', loading: 'lazy' }));
@@ -90,7 +91,7 @@ export function renderCodex(root, { id }) {
     else if (item.input?.command) body.push(h('pre', {}, `$ ${item.input.command}`));
     else if (item.input?.changes?.length) {
       for (const change of item.input.changes) {
-        if (change.path) body.push(downloadLink(base, change.path, `⬇ Скачать ${change.path.split('/').pop()}`, 'tool-download'));
+        if (change.path) body.push(downloadLink(base, change.path, t('⬇ Скачать {name}', { name: change.path.split('/').pop() }), 'tool-download'));
         body.push(changeView(change));
       }
     } else if (item.input) body.push(h('pre', {}, JSON.stringify(item.input, null, 2)));
@@ -99,7 +100,7 @@ export function renderCodex(root, { id }) {
     return h('div', { class: 'tool' }, h('button', { class: 'tool-head', onclick: () => {
       if (open) expanded.delete(item.id); else expanded.add(item.id);
       renderMessages(item.id);
-    } }, `${open ? '▾' : '▸'} ${item.summary || item.name || 'Инструмент'}${item.status === 'inProgress' || !item.result ? ' …' : item.result.isError ? ' ✗' : ' ✓'}`), open ? h('div', { class: 'tool-body' }, body) : null);
+    } }, `${open ? '▾' : '▸'} ${item.summary || item.name || t('Инструмент')}${item.status === 'inProgress' || !item.result ? ' …' : item.result.isError ? ' ✗' : ' ✓'}`), open ? h('div', { class: 'tool-body' }, body) : null);
   }
   function renderMessages(toggledId) {
     const follow = firstRender || nearBottom();
@@ -123,7 +124,7 @@ export function renderCodex(root, { id }) {
   function requestCard(request) {
     const p = request.params || {};
     const card = h('div', { class: 'tool' },
-      h('div', { class: 'permission-title' }, p.reason || p.message || 'Codex ждёт вашего ответа'));
+      h('div', { class: 'permission-title' }, p.reason || p.message || t('Codex ждёт вашего ответа')));
     const choices = approvalChoices(request);
     if (choices.length) {
       const details = p.networkApprovalContext || p.command || p.permissions || p.grantRoot || request.method;
@@ -146,11 +147,11 @@ export function renderCodex(root, { id }) {
         form.append(h('label', {}, question.question, input));
         if (question.options?.length) form.append(h('div', { class: 'permission-options' }, question.options.map((option) => h('button', { type: 'button', onclick: () => { input.value = option.label; } }, `${option.label}${option.description ? ` — ${option.description}` : ''}`))));
       }
-      form.append(h('button', { type: 'submit', class: 'primary' }, 'Ответить'));
+      form.append(h('button', { type: 'submit', class: 'primary' }, t('Ответить')));
       card.append(form);
     } else if (request.method === 'mcpServer/elicitation/request') {
       const schema = p.requestedSchema;
-      if (p.mode === 'url' && /^https?:\/\//i.test(p.url || '')) card.append(h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, 'Открыть страницу подтверждения'));
+      if (p.mode === 'url' && /^https?:\/\//i.test(p.url || '')) card.append(h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, t('Открыть страницу подтверждения')));
       const fields = new Map();
       const supported = schema?.type === 'object' && Object.values(schema.properties || {}).every((field) => ['string', 'number', 'integer', 'boolean'].includes(field.type));
       if (supported) {
@@ -159,27 +160,27 @@ export function renderCodex(root, { id }) {
           answer(request, { action: 'accept', content: formContent(fields) }, card);
         } });
         for (const [key, field] of Object.entries(schema.properties || {})) {
-          const input = field.type === 'boolean' ? h('select', {}, h('option', { value: '' }, 'Выберите…'), (field.enum || [true, false]).map((value) => h('option', { value: String(value) }, value ? 'Да' : 'Нет'))) : field.enum ? h('select', {}, h('option', { value: '' }, 'Выберите…'), field.enum.map((value) => h('option', { value }, value))) : h('input', { type: field.type === 'boolean' ? 'checkbox' : ['integer', 'number'].includes(field.type) ? 'number' : 'text', step: field.type === 'integer' ? '1' : 'any' });
+          const input = field.type === 'boolean' ? h('select', {}, h('option', { value: '' }, t('Выберите…')), (field.enum || [true, false]).map((value) => h('option', { value: String(value) }, value ? t('Да') : t('Нет')))) : field.enum ? h('select', {}, h('option', { value: '' }, t('Выберите…')), field.enum.map((value) => h('option', { value }, value))) : h('input', { type: field.type === 'boolean' ? 'checkbox' : ['integer', 'number'].includes(field.type) ? 'number' : 'text', step: field.type === 'integer' ? '1' : 'any' });
           input.required = (schema.required || []).includes(key);
           fields.set(key, { input, field });
           form.append(h('label', {}, field.title || key, input));
         }
-        form.append(h('button', { class: 'primary', type: 'submit' }, 'Подтвердить'));
+        form.append(h('button', { class: 'primary', type: 'submit' }, t('Подтвердить')));
         card.append(form);
-      } else card.append(h('p', {}, p.mode === 'url' ? 'После подтверждения на странице нажмите «Готово».' : 'Эту форму нужно заполнить на компьютере.'));
+      } else card.append(h('p', {}, p.mode === 'url' ? t('После подтверждения на странице нажмите «Готово».') : t('Эту форму нужно заполнить на компьютере.')));
       card.append(h('div', { class: 'permission-options' },
-        p.mode === 'url' ? h('button', { onclick: () => answer(request, { action: 'accept', content: null }, card) }, 'Готово') : null,
-        h('button', { onclick: () => answer(request, { action: 'decline', content: null }, card) }, 'Отказать')));
-    } else card.append(h('p', {}, 'Этот запрос нужно обработать на компьютере.'), h('pre', {}, request.method));
+        p.mode === 'url' ? h('button', { onclick: () => answer(request, { action: 'accept', content: null }, card) }, t('Готово')) : null,
+        h('button', { onclick: () => answer(request, { action: 'decline', content: null }, card) }, t('Отказать'))));
+    } else card.append(h('p', {}, t('Этот запрос нужно обработать на компьютере.')), h('pre', {}, request.method));
     return card;
   }
   function controls() {
     const allowed = connected && snapshot && snapshot.controllable !== false;
     sendButton.disabled = !allowed || sending || uploading;
     const active = snapshot?.thread?.status?.type === 'active';
-    sendButton.setAttribute('aria-label', active ? 'Уточнить текущую задачу' : 'Отправить');
-    sendButton.title = active ? 'Уточнить текущую задачу' : 'Отправить';
-    textarea.placeholder = active ? 'Уточнить текущую задачу…' : 'Сообщение Codex…';
+    sendButton.setAttribute('aria-label', active ? t('Уточнить текущую задачу') : t('Отправить'));
+    sendButton.title = active ? t('Уточнить текущую задачу') : t('Отправить');
+    textarea.placeholder = active ? t('Уточнить текущую задачу…') : t('Сообщение Codex…');
     attachButton.disabled = !allowed || uploading || sending;
     stopButton.disabled = !allowed || snapshot.thread?.status?.type !== 'active';
     for (const button of requests.querySelectorAll('button')) button.disabled = !allowed || Boolean(button.closest('.tool')?.dataset.answering);
@@ -192,7 +193,7 @@ export function renderCodex(root, { id }) {
     // Like a Claude session's header: just the name; the Codex badge sits next to it.
     title.replaceChildren(next.thread?.name || next.thread?.cwd?.split('/').pop() || 'Codex', ' ', h('span', { class: 'badge' }, 'Codex'));
     status.textContent = activityText(next.thread, next.requests, next.items);
-    if (next.controllable === false) status.textContent = 'Управление этим активным разговором недоступно через подключённый сервер';
+    if (next.controllable === false) status.textContent = t('Управление этим активным разговором недоступно через подключённый сервер');
     renderMessages();
     const cards = (next.requests || []).map((request) => {
       const changes = request.method === 'item/fileChange/requestApproval'
@@ -224,7 +225,7 @@ export function renderCodex(root, { id }) {
     catch (err) { if (!stopped) toast(err.message); }
   }
   function renderFiles() {
-    files.replaceChildren(...attachments.map((file) => h('button', { class: 'chip attachment', 'aria-label': `Убрать ${file.name}`, onclick: () => {
+    files.replaceChildren(...attachments.map((file) => h('button', { class: 'chip attachment', 'aria-label': t('Убрать {name}', { name: file.name }), onclick: () => {
       attachments = attachments.filter(f => f !== file); saveDraft(); renderFiles();
     } }, file.type?.startsWith('image/') ? h('img', { src: `${base}/download?path=${encodeURIComponent(file.path)}`, alt: '', loading: 'lazy' }) : null, `${file.name} ×`)),
     ...(uploadStatus ? [h('span', { class: 'upload-status', role: 'status' }, uploadStatus)] : []));
@@ -236,7 +237,7 @@ export function renderCodex(root, { id }) {
     codexState.setBusy(id, 'uploading', true);
     try {
       for (const [index, file] of selected.entries()) {
-        codexState.setBusy(id, 'uploadStatus', `Загрузка ${index + 1} из ${selected.length}: ${file.name}`);
+        codexState.setBusy(id, 'uploadStatus', t('Загрузка {i} из {n}: {name}', { i: index + 1, n: selected.length, name: file.name }));
         const uploaded = await api('POST', `${base}/upload?filename=${encodeURIComponent(file.name)}`, file);
         const attachment = { ...uploaded, name: file.name, type: file.type };
         const current = codexState.draft(id);
@@ -252,7 +253,7 @@ export function renderCodex(root, { id }) {
       else if (msg.type === 'error' || msg.type === 'offline') { offline.hidden = false; offline.textContent = msg.error; connected = false; controls(); }
     },
     onStatus(state) {
-      if (state === 'offline') { offline.hidden = false; offline.textContent = 'Нет связи. Подключаемся…'; connected = false; controls(); }
+      if (state === 'offline') { offline.hidden = false; offline.textContent = t('Нет связи. Подключаемся…'); connected = false; controls(); }
       if (state === 'open') getEndpoint().then((value) => { if (!stopped) { endpoint = value; visibility(); } });
       if (state === 'gone') location.hash = '#/';
     },

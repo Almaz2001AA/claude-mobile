@@ -1,9 +1,13 @@
 import { h, toast } from '../ui.js';
 import { api } from '../api.js';
 import { pushSupported, isStandalone, getSubscription, enablePush, disablePush, updatePrefs, loadPrefs } from '../push.js';
+import { t, getLang, setLang } from '../i18n.js';
 
 export function renderSettings(root) {
   const prefs = loadPrefs();
+  const langRow = h('div', { class: 'lang-row' },
+    h('button', { class: getLang() === 'ru' ? 'active' : '', onclick: () => setLang('ru') }, 'Русский'),
+    h('button', { class: getLang() === 'en' ? 'active' : '', onclick: () => setLang('en') }, 'English'));
   const state = h('p', { class: 'hint' });
   const stopBox = h('input', { type: 'checkbox' });
   const permissionBox = h('input', { type: 'checkbox' });
@@ -22,7 +26,7 @@ export function renderSettings(root) {
       }
       refreshState();
     },
-  }, 'Включить уведомления');
+  }, t('Включить уведомления'));
 
   const disableBtn = h('button', {
     class: 'wide',
@@ -34,15 +38,15 @@ export function renderSettings(root) {
       }
       refreshState();
     },
-  }, 'Выключить уведомления');
+  }, t('Выключить уведомления'));
 
   const onPrefChange = () => updatePrefs(currentPrefs()).catch((err) => toast(err.message));
   stopBox.addEventListener('change', onPrefChange);
   permissionBox.addEventListener('change', onPrefChange);
 
   const quickList = h('div', { class: 'item-list' });
-  const quickLabelInput = h('input', { placeholder: 'Название', maxlength: '20' });
-  const quickTextInput = h('input', { placeholder: 'Текст' });
+  const quickLabelInput = h('input', { placeholder: t('Название'), maxlength: '20' });
+  const quickTextInput = h('input', { placeholder: t('Текст') });
 
   async function loadQuick() {
     try {
@@ -57,7 +61,7 @@ export function renderSettings(root) {
       h('div', { class: 'item-info' },
         h('div', { class: 'item-label' }, item.label),
         h('div', { class: 'item-text' }, item.text)),
-      h('button', { class: 'danger', onclick: () => deleteQuick(items, index) }, 'Удалить'))) : [h('p', { class: 'hint' }, 'Нет быстрых кнопок')]));
+      h('button', { class: 'danger', onclick: () => deleteQuick(items, index) }, t('Удалить')))) : [h('p', { class: 'hint' }, t('Нет быстрых кнопок'))]));
   }
 
   async function saveQuick(items) {
@@ -109,7 +113,7 @@ export function renderSettings(root) {
       h('div', { class: 'item-info' },
         h('div', { class: 'item-label' }, fav.name),
         h('div', { class: 'item-text' }, fav.cwd)),
-      h('button', { class: 'danger', onclick: () => deleteFavorite(items, fav.name) }, 'Удалить'))) : [h('p', { class: 'hint' }, 'Нет избранных папок')]));
+      h('button', { class: 'danger', onclick: () => deleteFavorite(items, fav.name) }, t('Удалить')))) : [h('p', { class: 'hint' }, t('Нет избранных папок'))]));
   }
 
   async function deleteFavorite(items, name) {
@@ -131,7 +135,7 @@ export function renderSettings(root) {
         toast(err.message);
       }
     },
-  }, TG_DELAYS.map(([value, label]) => h('option', { value: String(value) }, label)));
+  }, TG_DELAYS.map(([value, label]) => h('option', { value: String(value) }, t(label))));
   const tgTestBtn = h('button', {
     class: 'wide',
     onclick: async () => {
@@ -142,9 +146,9 @@ export function renderSettings(root) {
         toast(err.message);
       }
     },
-  }, 'Отправить проверочное сообщение');
+  }, t('Отправить проверочное сообщение'));
   const tgSection = h('div', { hidden: true },
-    h('h2', {}, 'Дублировать в Telegram'),
+    h('h2', {}, t('Дублировать в Telegram')),
     tgHint,
     tgSelect,
     tgTestBtn);
@@ -156,8 +160,8 @@ export function renderSettings(root) {
     tgSelect.disabled = !tg.configured;
     tgTestBtn.hidden = !tg.configured;
     tgHint.textContent = tg.configured
-      ? 'Если вы не ответили Claude и не открыли чат сессии, уведомление придёт ещё и в Telegram (без текста ответа).'
-      : 'Telegram-бот Claude Code не настроен на сервере.';
+      ? t('Если вы не ответили Claude и не открыли чат сессии, уведомление придёт ещё и в Telegram (без текста ответа).')
+      : t('Telegram-бот Claude Code не настроен на сервере.');
   }
 
   async function loadTelegram() {
@@ -171,38 +175,40 @@ export function renderSettings(root) {
   async function refreshState() {
     if (!pushSupported()) {
       state.textContent = isStandalone()
-        ? 'Это устройство не поддерживает уведомления (нужна iOS 16.4 или новее).'
-        : 'Чтобы включить уведомления, откройте сайт в Safari → «Поделиться» → «На экран Домой» и запустите приложение с экрана Домой.';
+        ? t('Это устройство не поддерживает уведомления (нужна iOS 16.4 или новее).')
+        : t('Чтобы включить уведомления, откройте сайт в Safari → «Поделиться» → «На экран Домой» и запустите приложение с экрана Домой.');
       enableBtn.hidden = true;
       disableBtn.hidden = true;
       return;
     }
     const sub = await getSubscription().catch(() => null);
-    state.textContent = sub ? 'Уведомления включены на этом устройстве.' : 'Уведомления выключены.';
+    state.textContent = sub ? t('Уведомления включены на этом устройстве.') : t('Уведомления выключены.');
     enableBtn.hidden = Boolean(sub);
     disableBtn.hidden = !sub;
   }
 
   root.append(h('div', { class: 'screen' },
     h('header', { class: 'bar' },
-      h('a', { href: '#/', class: 'icon-btn', 'aria-label': 'Назад' }, '‹'),
-      h('h1', {}, 'Настройки')),
+      h('a', { href: '#/', class: 'icon-btn', 'aria-label': t('Назад') }, '‹'),
+      h('h1', {}, t('Настройки'))),
     h('div', { class: 'scroll settings' },
-      h('h2', {}, 'Уведомления'),
+      h('h2', {}, t('Язык')),
+      langRow,
+      h('h2', {}, t('Уведомления')),
       state,
-      h('label', { class: 'check' }, stopBox, 'Claude закончил работу'),
-      h('label', { class: 'check' }, permissionBox, 'Нужно подтверждение'),
+      h('label', { class: 'check' }, stopBox, t('Claude закончил работу')),
+      h('label', { class: 'check' }, permissionBox, t('Нужно подтверждение')),
       enableBtn,
       disableBtn,
       tgSection,
-      h('h2', {}, 'Быстрые кнопки'),
+      h('h2', {}, t('Быстрые кнопки')),
       quickList,
       h('div', { class: 'quick-add' },
         quickLabelInput,
         quickTextInput,
-        h('button', { onclick: addQuickCmd }, 'Добавить')),
-      h('button', { class: 'wide', onclick: resetQuick }, 'Сбросить по умолчанию'),
-      h('h2', {}, 'Избранные папки'),
+        h('button', { onclick: addQuickCmd }, t('Добавить'))),
+      h('button', { class: 'wide', onclick: resetQuick }, t('Сбросить по умолчанию')),
+      h('h2', {}, t('Избранные папки')),
       favList,
       h('button', {
         class: 'danger wide',
@@ -210,7 +216,7 @@ export function renderSettings(root) {
           await api('POST', '/api/logout').catch(() => {});
           location.hash = '#/login';
         },
-      }, 'Выйти'))));
+      }, t('Выйти')))));
 
   refreshState();
   loadQuick();

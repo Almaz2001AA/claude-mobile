@@ -1,3 +1,5 @@
+import { t, localeTag } from './i18n.js';
+
 // Tiny DOM helper. Children are always inserted as text or nodes, never as HTML.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -15,9 +17,11 @@ export function h(tag, props = {}, ...children) {
 }
 
 let toastTimer;
+// Messages are translated here, so server error text (always Russian) is shown in the
+// current language without touching the server.
 export function toast(message) {
   const el = document.getElementById('toast');
-  el.textContent = message;
+  el.textContent = t(message);
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, 3000);
@@ -25,19 +29,19 @@ export function toast(message) {
 
 export function formatAgo(ms) {
   const minutes = Math.floor((Date.now() - ms) / 60000);
-  if (minutes < 1) return 'только что';
-  if (minutes < 60) return `${minutes} мин назад`;
+  if (minutes < 1) return t('только что');
+  if (minutes < 60) return t('{n} мин назад', { n: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} ч назад`;
-  return new Date(ms).toLocaleDateString('ru-RU');
+  if (hours < 24) return t('{n} ч назад', { n: hours });
+  return new Date(ms).toLocaleDateString(localeTag());
 }
 
 export function sessionHeader(name, active) {
   return h('header', { class: 'bar' },
-    h('a', { href: '#/', class: 'icon-btn', 'aria-label': 'Назад' }, '‹'),
+    h('a', { href: '#/', class: 'icon-btn', 'aria-label': t('Назад') }, '‹'),
     h('h1', {}, name),
     h('nav', { class: 'tabs' },
-      h('a', { href: `#/s/${name}/chat`, class: active === 'chat' ? 'active' : '' }, 'Чат'),
-      h('a', { href: `#/s/${name}/term`, class: active === 'term' ? 'active' : '' }, 'Терминал'),
-      h('a', { href: `#/s/${name}/files`, class: active === 'files' ? 'active' : '' }, 'Файлы')));
+      h('a', { href: `#/s/${name}/chat`, class: active === 'chat' ? 'active' : '' }, t('Чат')),
+      h('a', { href: `#/s/${name}/term`, class: active === 'term' ? 'active' : '' }, t('Терминал')),
+      h('a', { href: `#/s/${name}/files`, class: active === 'files' ? 'active' : '' }, t('Файлы'))));
 }

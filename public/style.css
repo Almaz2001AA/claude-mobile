@@ -223,3 +223,6 @@ dialog.sheet select, .codex-requests select { width: 100%; background: var(--pan
 .favorite-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .deleted-file .file-name { text-decoration: line-through; color: var(--muted); }
 .file-modes { flex-wrap: wrap; }
+.lang-row { display: flex; gap: 8px; padding: 0 16px 8px; }
+.lang-row button { flex: 1; }
+.lang-row button.active { background: var(--accent); color: #fff; }

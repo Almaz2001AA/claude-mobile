@@ -2,11 +2,12 @@ import { h, toast, formatAgo } from '../ui.js';
 import { api } from '../api.js';
 import { statusText, filterThreads, latestThread } from '../codex-model.js';
 import { codexState } from '../codex-state.js';
+import { t } from '../i18n.js';
 
 const STATUS = {
-  working: { icon: '●', label: 'Работает…', cls: 'working' },
-  waiting_permission: { icon: '◐', label: 'Нужно подтверждение', cls: 'waiting' },
-  idle: { icon: '○', label: 'Свободна', cls: 'idle' },
+  working: { icon: '●', label: t('Работает…'), cls: 'working' },
+  waiting_permission: { icon: '◐', label: t('Нужно подтверждение'), cls: 'waiting' },
+  idle: { icon: '○', label: t('Свободна'), cls: 'idle' },
 };
 const SWIPE_WIDTH = 96;
 
@@ -56,21 +57,21 @@ export function renderSessions(root) {
   let openDialog = null;
   let threads = [];
   const preferences = codexState.preferences();
-  const search = h('input', { type: 'search', placeholder: 'Поиск разговоров Codex…', 'aria-label': 'Поиск разговоров Codex', oninput: renderCodexList });
+  const search = h('input', { type: 'search', placeholder: t('Поиск разговоров Codex…'), 'aria-label': t('Поиск разговоров Codex'), oninput: renderCodexList });
   search.value = preferences.query;
-  const filter = h('select', { 'aria-label': 'Фильтр разговоров Codex', onchange: renderCodexList },
-    h('option', { value: 'all' }, 'Все'), h('option', { value: 'working' }, 'Работает'), h('option', { value: 'waiting' }, 'Ждёт ответа'));
+  const filter = h('select', { 'aria-label': t('Фильтр разговоров Codex'), onchange: renderCodexList },
+    h('option', { value: 'all' }, t('Все')), h('option', { value: 'working' }, t('Работает')), h('option', { value: 'waiting' }, t('Ждёт ответа')));
   filter.value = preferences.filter;
 
-  favoritesSection.append(h('h2', {}, 'Избранное'), favoritesChips);
+  favoritesSection.append(h('h2', {}, t('Избранное')), favoritesChips);
 
   root.append(h('div', { class: 'screen' },
     h('header', { class: 'bar' },
-      h('h1', {}, 'Сессии'),
-      h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': 'Настройки' }, '⚙️')),
+      h('h1', {}, t('Сессии')),
+      h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': t('Настройки') }, '⚙️')),
     h('div', { class: 'scroll' }, favoritesSection, h('h2', {}, 'Claude'), list, h('h2', {}, 'Codex'),
       h('div', { class: 'codex-filters' }, search, filter), codexError, codexList,
-      h('button', { class: 'primary wide', onclick: () => openCreate() }, '+ Новая сессия'))));
+      h('button', { class: 'primary wide', onclick: () => openCreate() }, t('+ Новая сессия')))));
 
   async function openFavoriteCodex(favorite, fresh, button) {
     if (button.disabled) return;
@@ -107,7 +108,7 @@ export function renderSessions(root) {
     if (signature === listSignature) return;
     listSignature = signature;
     codexList.replaceChildren(...(visible.length ? visible.map(codexRow) : [h('p', { class: 'empty' },
-      threads.length ? 'По этому запросу разговоров нет' : 'Нет разговоров Codex')]));
+      threads.length ? t('По этому запросу разговоров нет') : t('Нет разговоров Codex'))]));
   }
 
   async function refreshFavorites() {
@@ -129,7 +130,7 @@ export function renderSessions(root) {
         },
       }, 'Claude'),
         h('button', { class: 'chip', onclick: (event) => openFavoriteCodex(fav, false, event.currentTarget) }, 'Codex'),
-        h('button', { class: 'chip', 'aria-label': `Новый разговор Codex: ${fav.name}`, onclick: (event) => openFavoriteCodex(fav, true, event.currentTarget) }, '+ Codex')))));
+        h('button', { class: 'chip', 'aria-label': t('Новый разговор Codex: {name}', { name: fav.name }), onclick: (event) => openFavoriteCodex(fav, true, event.currentTarget) }, '+ Codex')))));
     } catch (err) {
       if (err.status !== 401) toast(err.message);
     }
@@ -141,7 +142,7 @@ export function renderSessions(root) {
     if (!refreshingClaude) {
       refreshingClaude = true;
       api('GET', '/api/sessions').then((sessions) => {
-        if (!stopped) list.replaceChildren(...(sessions.length ? sessions.map(row) : [h('p', { class: 'empty' }, 'Нет запущенных сессий')]));
+        if (!stopped) list.replaceChildren(...(sessions.length ? sessions.map(row) : [h('p', { class: 'empty' }, t('Нет запущенных сессий'))]));
       }).catch((err) => { if (!stopped && err.status !== 401) toast(err.message); }).finally(() => { refreshingClaude = false; });
     }
     if (!refreshingCodex) {
@@ -152,7 +153,7 @@ export function renderSessions(root) {
         codexError.hidden = true;
         renderCodexList();
       }).catch((err) => {
-        if (!stopped) { codexError.hidden = false; codexError.textContent = err.message; }
+        if (!stopped) { codexError.hidden = false; codexError.textContent = t(err.message); }
       }).finally(() => { refreshingCodex = false; });
     }
   }
@@ -167,7 +168,7 @@ export function renderSessions(root) {
       h('div', { class: 'session-cwd' }, thread.cwd || ''),
       h('div', { class: 'session-meta' }, `${label.join(' ')} · ${formatAgo((thread.updatedAt || thread.createdAt || Date.now() / 1000) * 1000)}`));
     return h('div', { class: 'codex-session-row' }, card,
-      h('button', { class: 'pin-thread', 'aria-label': `${pinned ? 'Открепить' : 'Закрепить'} разговор ${thread.name || thread.preview || thread.id}`, 'aria-pressed': String(pinned), onclick: () => {
+      h('button', { class: 'pin-thread', 'aria-label': pinned ? t('Открепить разговор {name}', { name: thread.name || thread.preview || thread.id }) : t('Закрепить разговор {name}', { name: thread.name || thread.preview || thread.id }), 'aria-pressed': String(pinned), onclick: () => {
         codexState.togglePin(thread.id); renderCodexList();
       } }, pinned ? '★' : '☆'));
   }
@@ -177,7 +178,7 @@ export function renderSessions(root) {
     const close = h('button', {
       class: 'danger swipe-action',
       onclick: async () => {
-        if (!confirm(`Закрыть сессию «${s.name}»? Claude в ней будет остановлен.`)) return;
+        if (!confirm(t('Закрыть сессию «{name}»? Claude в ней будет остановлен.', { name: s.name }))) return;
         try {
           await api('DELETE', `/api/sessions/${s.name}`);
           refresh();
@@ -185,7 +186,7 @@ export function renderSessions(root) {
           toast(err.message);
         }
       },
-    }, 'Закрыть');
+    }, t('Закрыть'));
     const card = h('a', { class: `session ${st.cls}`, href: `#/s/${s.name}/chat` },
       h('div', { class: 'session-title' }, h('span', { class: 'dot' }, st.icon), ' ', s.name),
       h('div', { class: 'session-cwd' }, s.cwd),
@@ -237,7 +238,7 @@ export function renderSessions(root) {
             }
             await api('POST', '/api/sessions', { name, cwd, resume: resumeInput.checked });
           } catch (err) {
-            error.textContent = err.message;
+            error.textContent = t(err.message);
             creating = false; submit.disabled = false;
             return;
           }
@@ -246,17 +247,17 @@ export function renderSessions(root) {
           location.hash = `#/s/${name}/chat`;
         },
       },
-      h('h2', {}, 'Новая сессия'),
-      h('label', {}, 'Агент', provider),
-      h('label', {}, 'Имя (латиница, цифры, дефис)', nameInput),
-      h('label', {}, 'Папка', cwdInput),
+      h('h2', {}, t('Новая сессия')),
+      h('label', {}, t('Агент'), provider),
+      h('label', {}, t('Имя (латиница, цифры, дефис)'), nameInput),
+      h('label', {}, t('Папка'), cwdInput),
       chips,
-      h('label', { class: 'check' }, resumeInput, 'Продолжить последний разговор в этой папке'),
-      h('label', { class: 'check' }, favoriteInput, 'Добавить в избранное'),
+      h('label', { class: 'check' }, resumeInput, t('Продолжить последний разговор в этой папке')),
+      h('label', { class: 'check' }, favoriteInput, t('Добавить в избранное')),
       error,
       h('div', { class: 'row' },
-        h('button', { type: 'button', onclick: () => dialog.close() }, 'Отмена'),
-        h('button', { type: 'submit', class: 'primary' }, 'Создать'))));
+        h('button', { type: 'button', onclick: () => dialog.close() }, t('Отмена')),
+        h('button', { type: 'submit', class: 'primary' }, t('Создать')))));
     function updateCreateFields() {
       const codex = provider.value === 'codex';
       resumeInput.disabled = codex; resumeInput.closest('label').hidden = codex;

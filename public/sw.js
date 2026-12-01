@@ -1,7 +1,7 @@
-const CACHE = 'cm-shell-v13';
+const CACHE = 'cm-shell-v14';
 const SHELL = [
   '/', '/style.css', '/manifest.webmanifest', '/icon-192.png',
-  '/js/app.js', '/js/api.js', '/js/ws.js', '/js/ui.js', '/js/push.js', '/js/chat-model.js',
+  '/js/app.js', '/js/i18n.js', '/js/api.js', '/js/ws.js', '/js/ui.js', '/js/push.js', '/js/chat-model.js',
   '/js/markdown.js', '/js/diff.js', '/js/rich.js', '/js/others.js',
   '/js/codex-model.js', '/js/codex-state.js', '/js/keyed-list.js', '/js/views/codex.js',
   '/js/views/login.js', '/js/views/sessions.js', '/js/views/chat.js', '/js/views/terminal.js', '/js/views/settings.js', '/js/views/files.js',

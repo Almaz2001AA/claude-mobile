@@ -1,8 +1,10 @@
+import { t } from './i18n.js';
+
 export function statusText(thread, requests = []) {
-  if (requests.length || thread?.status?.activeFlags?.some((f) => f === 'waitingOnApproval' || f === 'waitingOnUserInput')) return '◐ Ждёт вашего ответа';
-  if (thread?.status?.type === 'active') return '● Работает…';
-  if (thread?.status?.type === 'notLoaded') return '○ Разговор сохранён';
-  return '○ Свободен';
+  if (requests.length || thread?.status?.activeFlags?.some((f) => f === 'waitingOnApproval' || f === 'waitingOnUserInput')) return t('◐ Ждёт вашего ответа');
+  if (thread?.status?.type === 'active') return t('● Работает…');
+  if (thread?.status?.type === 'notLoaded') return t('○ Разговор сохранён');
+  return t('○ Свободен');
 }
 
 export function activityText(thread, requests = [], items = []) {
@@ -11,7 +13,7 @@ export function activityText(thread, requests = [], items = []) {
   const tool = items.findLast(item => item.kind === 'tool' && item.status === 'inProgress');
   if (!tool) return status;
   const command = tool.input?.command;
-  return `● ${command ? `Выполняет: ${command.split('\n')[0].slice(0, 100)}` : tool.summary || tool.name || 'Работает…'}`;
+  return `● ${command ? t('Выполняет: {cmd}', { cmd: command.split('\n')[0].slice(0, 100) }) : tool.summary || tool.name || t('Работает…')}`;
 }
 
 export function filterThreads(threads, { query = '', filter = 'all', pins = [] } = {}) {
@@ -48,15 +50,15 @@ export function changedFiles(items = []) {
 export function approvalChoices(request) {
   if (['item/commandExecution/requestApproval', 'item/fileChange/requestApproval'].includes(request.method)) {
     const choices = [
-      { label: 'Разрешить один раз', result: { decision: 'accept' } },
-      { label: 'Разрешить для этой сессии', result: { decision: 'acceptForSession' } },
-      { label: 'Отказать', result: { decision: 'decline' } },
-      { label: 'Остановить работу', result: { decision: 'cancel' } },
+      { label: t('Разрешить один раз'), result: { decision: 'accept' } },
+      { label: t('Разрешить для этой сессии'), result: { decision: 'acceptForSession' } },
+      { label: t('Отказать'), result: { decision: 'decline' } },
+      { label: t('Остановить работу'), result: { decision: 'cancel' } },
     ];
     const params = request.params || {};
     if (request.method === 'item/commandExecution/requestApproval') {
-      if (Array.isArray(params.proposedExecpolicyAmendment)) choices.push({ label: 'Разрешить и запомнить команду', result: { decision: { acceptWithExecpolicyAmendment: { execpolicy_amendment: params.proposedExecpolicyAmendment } } } });
-      for (const amendment of params.proposedNetworkPolicyAmendments || []) choices.push({ label: 'Применить правило сети', result: { decision: { applyNetworkPolicyAmendment: { network_policy_amendment: amendment } } } });
+      if (Array.isArray(params.proposedExecpolicyAmendment)) choices.push({ label: t('Разрешить и запомнить команду'), result: { decision: { acceptWithExecpolicyAmendment: { execpolicy_amendment: params.proposedExecpolicyAmendment } } } });
+      for (const amendment of params.proposedNetworkPolicyAmendments || []) choices.push({ label: t('Применить правило сети'), result: { decision: { applyNetworkPolicyAmendment: { network_policy_amendment: amendment } } } });
     }
     return Array.isArray(params.availableDecisions)
       ? choices.filter(choice => params.availableDecisions.some(decision => JSON.stringify(decision) === JSON.stringify(choice.result.decision)))
@@ -64,9 +66,9 @@ export function approvalChoices(request) {
   }
   if (request.method === 'item/permissions/requestApproval') {
     return [
-      { label: 'Разрешить на время этой работы', result: { permissions: request.params.permissions, scope: 'turn' } },
-      { label: 'Разрешить для этой сессии', result: { permissions: request.params.permissions, scope: 'session' } },
-      { label: 'Отказать', result: { permissions: {}, scope: 'turn' } },
+      { label: t('Разрешить на время этой работы'), result: { permissions: request.params.permissions, scope: 'turn' } },
+      { label: t('Разрешить для этой сессии'), result: { permissions: request.params.permissions, scope: 'session' } },
+      { label: t('Отказать'), result: { permissions: {}, scope: 'turn' } },
     ];
   }
   return [];

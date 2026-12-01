@@ -1,4 +1,5 @@
 import { h } from '../ui.js';
+import { t } from '../i18n.js';
 import { api, takeLoginDestination } from '../api.js';
 
 export function renderLogin(root) {
@@ -13,11 +14,11 @@ export function renderLogin(root) {
         await api('POST', '/api/login', { pin: input.value });
         location.hash = takeLoginDestination();
       } catch (err) {
-        error.textContent = err.message;
+        error.textContent = t(err.message);
         input.value = '';
       }
     },
-  }, h('h1', {}, 'Claude'), input, h('button', { type: 'submit', class: 'primary' }, 'Войти'), error);
+  }, h('h1', {}, 'Claude'), input, h('button', { type: 'submit', class: 'primary' }, t('Войти')), error);
   root.append(form);
   input.focus();
 }

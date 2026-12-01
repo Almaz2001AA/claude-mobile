@@ -3,6 +3,7 @@ import { FitAddon } from '/vendor/addon-fit.mjs';
 import { h, sessionHeader } from '../ui.js';
 import { connectWs } from '../ws.js';
 import { watchOthers } from '../others.js';
+import { t } from '../i18n.js';
 
 const KEYS = [['Esc', '\x1b'], ['Tab', '\t'], ['↑', '\x1b[A'], ['↓', '\x1b[B'], ['←', '\x1b[D'], ['→', '\x1b[C'], ['^C', '\x03'], ['⏎', '\r']];
 const FONT_KEY = 'cm-font-size';
@@ -23,7 +24,7 @@ function saveFontSize(size) {
 
 export function renderTerminal(root, { name }) {
   const container = h('div', { class: 'terminal' });
-  const offline = h('div', { class: 'offline', hidden: true }, 'Нет связи…');
+  const offline = h('div', { class: 'offline', hidden: true }, t('Нет связи…'));
   const term = new Terminal({
     fontSize: loadFontSize(),
     fontFamily: 'Menlo, monospace',
@@ -53,7 +54,7 @@ export function renderTerminal(root, { name }) {
     onStatus(state) {
       offline.hidden = state !== 'offline';
       if (state === 'gone') {
-        term.write('\r\n\x1b[33m[Сессия завершена]\x1b[0m\r\n');
+        term.write(`\r\n\x1b[33m[${t('Сессия завершена')}]\x1b[0m\r\n`);
         // Give the message a moment on screen before leaving, like chat does with its toast.
         goneTimer = setTimeout(() => { location.hash = '#/'; }, 1500);
       }

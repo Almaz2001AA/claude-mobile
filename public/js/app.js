@@ -1,4 +1,5 @@
 import { h } from './ui.js';
+import { t } from './i18n.js';
 import { api } from './api.js';
 import { renderLogin } from './views/login.js';
 import { renderSessions } from './views/sessions.js';
@@ -46,8 +47,8 @@ async function render() {
     } catch (err) {
       if (id !== renderId || err.status === 401) return; // api() already redirected to #/login
       root.replaceChildren(h('div', { class: 'screen' },
-        h('p', { class: 'empty' }, err.message),
-        h('button', { class: 'primary wide', onclick: render }, 'Повторить')));
+        h('p', { class: 'empty' }, t(err.message)),
+        h('button', { class: 'primary wide', onclick: render }, t('Повторить'))));
       return;
     }
   }

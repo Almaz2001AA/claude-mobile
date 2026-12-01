@@ -2,6 +2,7 @@
 import { h, toast } from './ui.js';
 import { parseMarkdown } from './markdown.js';
 import { foldContext, diffStats, parseUnified } from './diff.js';
+import { t } from './i18n.js';
 
 function inlineNodes(nodes) {
   return nodes.map((n) => {
@@ -31,8 +32,8 @@ function codeBlock(block) {
   const unified = block.lang === 'diff' || block.lang === 'patch' ? parseUnified(block.text) : null;
   return h('div', { class: 'md-code' },
     h('div', { class: 'md-code-head' },
-      h('span', {}, block.lang || 'код'),
-      h('button', { onclick: () => copy(block.text) }, 'Копировать')),
+      h('span', {}, block.lang || t('код')),
+      h('button', { onclick: () => copy(block.text) }, t('Копировать'))),
     unified ? diffLines(unified) : h('pre', {}, block.text));
 }
 
@@ -62,7 +63,7 @@ const MARK = { add: '+', del: '-', ctx: ' ' };
 
 export function diffLines(ops) {
   return h('div', { class: 'diff' }, ops.map((op) => {
-    if (op.type === 'skip') return h('div', { class: 'dl skip' }, `⋯ ${op.count} без изменений`);
+    if (op.type === 'skip') return h('div', { class: 'dl skip' }, t('⋯ {count} без изменений', { count: op.count }));
     if (op.type === 'hunk' || op.type === 'meta') return h('div', { class: `dl ${op.type}` }, op.text);
     return h('div', { class: `dl ${op.type}` }, h('span', { class: 'dm' }, MARK[op.type]), op.text || ' ');
   }));

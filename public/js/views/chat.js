@@ -7,11 +7,12 @@ import { renderMarkdown, diffView, outputView } from '../rich.js';
 import { lineDiff } from '../diff.js';
 import { watchOthers } from '../others.js';
 import { downloadLink } from './files.js';
+import { t } from '../i18n.js';
 
 const STATUS_TEXT = {
-  working: '● Работает…',
-  waiting_permission: '◐ Ждёт подтверждения',
-  idle: '○ Свободна',
+  working: t('● Работает…'),
+  waiting_permission: t('◐ Ждёт подтверждения'),
+  idle: t('○ Свободна'),
 };
 
 // Body of a tool card (also shown in the permission box): a coloured diff for edits, the
@@ -20,7 +21,7 @@ function toolBody(item, name) {
   const input = item.input || {};
   const parts = [];
   if (name && ['Write', 'Edit', 'MultiEdit'].includes(item.name) && input.file_path) {
-    parts.push(downloadLink(`/api/sessions/${encodeURIComponent(name)}`, input.file_path, `⬇ Скачать ${input.file_path.split('/').pop()}`, 'tool-download'));
+    parts.push(downloadLink(`/api/sessions/${encodeURIComponent(name)}`, input.file_path, t('⬇ Скачать {name}', { name: input.file_path.split('/').pop() }), 'tool-download'));
   }
   if (item.name === 'Edit') {
     parts.push(diffView(lineDiff(input.old_string || '', input.new_string || ''), input.file_path));
@@ -48,14 +49,14 @@ export function renderChat(root, { name }) {
   const base = `/api/sessions/${name}`;
 
   const statusLine = h('div', { class: 'status-line' });
-  const offline = h('div', { class: 'offline', hidden: true }, 'Нет связи…');
+  const offline = h('div', { class: 'offline', hidden: true }, t('Нет связи…'));
   const messages = h('div', { class: 'messages' });
-  const moreBtn = h('button', { class: 'more', onclick: loadMore }, 'Загрузить ещё');
+  const moreBtn = h('button', { class: 'more', onclick: loadMore }, t('Загрузить ещё'));
   const permissionBox = h('div', { class: 'permission', hidden: true });
   const quickChips = h('div', { class: 'quick-chips' });
-  const textarea = h('textarea', { rows: '1', placeholder: 'Сообщение…', oninput: autoGrow });
+  const textarea = h('textarea', { rows: '1', placeholder: t('Сообщение…'), oninput: autoGrow });
   const fileInput = h('input', { type: 'file', hidden: true, onchange: upload });
-  const sendButton = h('button', { class: 'icon-btn', 'aria-label': 'Отправить', onclick: send }, '➤');
+  const sendButton = h('button', { class: 'icon-btn', 'aria-label': t('Отправить'), onclick: send }, '➤');
   const others = watchOthers(name);
 
   root.append(h('div', { class: 'screen' },
@@ -68,12 +69,12 @@ export function renderChat(root, { name }) {
     h('div', { class: 'composer' },
       quickChips,
       h('div', { class: 'composer-row' },
-        h('button', { class: 'icon-btn', 'aria-label': 'Прикрепить файл', onclick: () => fileInput.click() }, '📎'),
+        h('button', { class: 'icon-btn', 'aria-label': t('Прикрепить файл'), onclick: () => fileInput.click() }, '📎'),
         textarea,
         sendButton),
       h('div', { class: 'composer-row keys' },
         h('button', { onclick: () => key('escape') }, 'Esc'),
-        h('button', { class: 'danger', onclick: () => key('escape') }, 'Стоп')),
+        h('button', { class: 'danger', onclick: () => key('escape') }, t('Стоп'))),
       fileInput)));
 
   function autoGrow() {
@@ -105,7 +106,7 @@ export function renderChat(root, { name }) {
   function renderMessages(forceBottom = false) {
     const nearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 80;
     if (!model.available) {
-      messages.replaceChildren(h('p', { class: 'empty' }, 'История недоступна — используйте вкладку «Терминал». Она появится у сессий, запущенных после установки хуков.'));
+      messages.replaceChildren(h('p', { class: 'empty' }, t('История недоступна — используйте вкладку «Терминал». Она появится у сессий, запущенных после установки хуков.')));
       return;
     }
     messages.replaceChildren(...(model.hasMore ? [moreBtn] : []), ...model.list.map(itemView));
@@ -168,7 +169,7 @@ export function renderChat(root, { name }) {
   // With another Claude carrying on this conversation, input from here goes to a Claude
   // that hasn't seen the latest messages: make that an explicit choice.
   function confirmSend() {
-    return !others.get().length || confirm('Этот разговор сейчас ведёт другой Claude. Сообщение уйдёт Claude этой сессии, который не знает последних сообщений. Всё равно отправить?');
+    return !others.get().length || confirm(t('Этот разговор сейчас ведёт другой Claude. Сообщение уйдёт Claude этой сессии, который не знает последних сообщений. Всё равно отправить?'));
   }
 
   async function sendText(text) {
@@ -203,7 +204,7 @@ export function renderChat(root, { name }) {
       quickChips.replaceChildren(...items.map((item) => h('button', {
         class: 'chip',
         onclick: () => {
-          if (item.text === '/clear' && !confirm('Очистить контекст Claude в этой сессии?')) return;
+          if (item.text === '/clear' && !confirm(t('Очистить контекст Claude в этой сессии?'))) return;
           sendText(item.text);
         },
       }, item.label)));

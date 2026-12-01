@@ -1,12 +1,13 @@
 import { h, toast, formatAgo, sessionHeader } from '../ui.js';
 import { api } from '../api.js';
 import { changedFiles } from '../codex-model.js';
+import { t } from '../i18n.js';
 
 export function formatSize(bytes) {
   if (bytes === null || bytes === undefined) return '';
-  if (bytes < 1024) return `${bytes} Б`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+  if (bytes < 1024) return t('{b} Б', { b: bytes });
+  if (bytes < 1024 * 1024) return t('{kb} КБ', { kb: (bytes / 1024).toFixed(1) });
+  return t('{mb} МБ', { mb: (bytes / 1024 / 1024).toFixed(1) });
 }
 
 const TYPES = {
@@ -27,8 +28,8 @@ async function openViewer(href, path) {
   const name = path.split('/').pop();
   let objectUrl = null;
   let file = null;
-  const body = h('div', { class: 'viewer-body' }, h('p', { class: 'empty' }, 'Загрузка…'));
-  const shareBtn = h('button', { class: 'primary', disabled: true, onclick: share }, 'Сохранить / Поделиться');
+  const body = h('div', { class: 'viewer-body' }, h('p', { class: 'empty' }, t('Загрузка…')));
+  const shareBtn = h('button', { class: 'primary', disabled: true, onclick: share }, t('Сохранить / Поделиться'));
   const close = () => {
     overlay.remove();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -36,7 +37,7 @@ async function openViewer(href, path) {
   };
   const overlay = h('div', { class: 'viewer' },
     h('header', { class: 'bar' },
-      h('button', { class: 'back-btn', onclick: close }, '‹ Назад'),
+      h('button', { class: 'back-btn', onclick: close }, t('‹ Назад')),
       h('h1', {}, name)),
     body,
     h('div', { class: 'viewer-actions' }, shareBtn));
@@ -73,11 +74,11 @@ async function openViewer(href, path) {
     else if (type.startsWith('video/')) preview = h('video', { src: objectUrl, controls: true, playsinline: true });
     else if (type === 'application/pdf') preview = h('iframe', { src: objectUrl, title: name });
     else if ((type.startsWith('text/') || type === 'application/json') && blob.size <= 2 * 1024 * 1024) preview = h('pre', {}, await blob.text());
-    else preview = h('p', { class: 'empty' }, 'Предпросмотр недоступен — нажмите «Сохранить / Поделиться».');
+    else preview = h('p', { class: 'empty' }, t('Предпросмотр недоступен — нажмите «Сохранить / Поделиться».'));
     body.replaceChildren(info, preview);
     shareBtn.disabled = false;
   } catch (err) {
-    body.replaceChildren(h('p', { class: 'empty' }, err.message || 'Не удалось загрузить файл'));
+    body.replaceChildren(h('p', { class: 'empty' }, t(err.message || 'Не удалось загрузить файл')));
   }
 }
 
@@ -92,11 +93,11 @@ export function downloadLink(apiBase, path, children, cls = 'file-row') {
 // The header's Chat/Files tabs for a Codex thread (Claude sessions use sessionHeader).
 export function codexHeader(id, active, title = 'Codex') {
   return h('header', { class: 'bar' },
-    h('a', { href: '#/', class: 'icon-btn', 'aria-label': 'Назад' }, '‹'),
+    h('a', { href: '#/', class: 'icon-btn', 'aria-label': t('Назад') }, '‹'),
     title instanceof Node ? title : h('h1', {}, title),
     h('nav', { class: 'tabs' },
-      h('a', { href: `#/codex/${id}`, class: active === 'chat' ? 'active' : '' }, 'Чат'),
-      h('a', { href: `#/codex/${id}/files`, class: active === 'files' ? 'active' : '' }, 'Файлы')));
+      h('a', { href: `#/codex/${id}`, class: active === 'chat' ? 'active' : '' }, t('Чат')),
+      h('a', { href: `#/codex/${id}/files`, class: active === 'files' ? 'active' : '' }, t('Файлы'))));
 }
 
 export function renderFiles(root, { name, codexId }) {
@@ -108,9 +109,9 @@ export function renderFiles(root, { name, codexId }) {
 
   const list = h('div', { class: 'file-list' });
   const crumbs = h('div', { class: 'file-crumbs' });
-  const recentBtn = h('button', { onclick: () => { mode = 'recent'; load(); } }, 'Последние');
-  const browseBtn = h('button', { onclick: () => { mode = 'browse'; load(); } }, 'Все папки');
-  const changedBtn = codexId ? h('button', { onclick: () => { mode = 'changed'; load(); } }, 'В разговоре') : null;
+  const recentBtn = h('button', { onclick: () => { mode = 'recent'; load(); } }, t('Последние'));
+  const browseBtn = h('button', { onclick: () => { mode = 'browse'; load(); } }, t('Все папки'));
+  const changedBtn = codexId ? h('button', { onclick: () => { mode = 'changed'; load(); } }, t('В разговоре')) : null;
 
   root.append(h('div', { class: 'screen' },
     codexId ? codexHeader(codexId, 'files') : sessionHeader(name, 'files'),
@@ -147,22 +148,22 @@ export function renderFiles(root, { name, codexId }) {
     browseBtn.className = mode === 'browse' ? 'active' : '';
     if (changedBtn) changedBtn.className = mode === 'changed' ? 'active' : '';
     renderCrumbs();
-    list.replaceChildren(h('p', { class: 'empty' }, 'Загрузка…'));
+    list.replaceChildren(h('p', { class: 'empty' }, t('Загрузка…')));
     try {
       if (mode === 'changed') {
         const snapshot = await api('GET', base);
         if (stopped || requestId !== loadId) return;
         const files = changedFiles(snapshot.items);
         list.replaceChildren(...(files.length ? files.map(file => file.deleted
-          ? h('div', { class: 'file-row deleted-file' }, h('span', { class: 'file-name' }, file.path), h('span', { class: 'file-meta' }, 'Удалён в этом разговоре'))
+          ? h('div', { class: 'file-row deleted-file' }, h('span', { class: 'file-name' }, file.path), h('span', { class: 'file-meta' }, t('Удалён в этом разговоре')))
           : downloadLink(base, file.path, h('span', { class: 'file-name' }, '📄 ', file.path)))
-          : [h('p', { class: 'empty' }, 'В этом разговоре ещё нет изменений файлов')]));
+          : [h('p', { class: 'empty' }, t('В этом разговоре ещё нет изменений файлов'))]));
       } else if (mode === 'recent') {
         const files = await api('GET', `${base}/files/recent`);
         if (stopped || requestId !== loadId) return;
         list.replaceChildren(...(files.length
           ? files.map((f) => fileRow(f.path, f.size, f.mtime))
-          : [h('p', { class: 'empty' }, 'Файлов нет')]));
+          : [h('p', { class: 'empty' }, t('Файлов нет'))]));
       } else {
         const { path, entries } = await api('GET', `${base}/files?path=${encodeURIComponent(dir)}`);
         if (stopped || requestId !== loadId) return;
@@ -177,11 +178,11 @@ export function renderFiles(root, { name, codexId }) {
             }
             return fileRow(full, e.size, e.mtime);
           })
-          : [h('p', { class: 'empty' }, 'Папка пуста')]));
+          : [h('p', { class: 'empty' }, t('Папка пуста'))]));
       }
     } catch (err) {
       if (stopped || requestId !== loadId) return;
-      list.replaceChildren(h('p', { class: 'empty' }, err.message || 'Не удалось загрузить'));
+      list.replaceChildren(h('p', { class: 'empty' }, t(err.message || 'Не удалось загрузить')));
       toast(err.message || 'Ошибка');
     }
   }
