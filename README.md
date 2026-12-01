@@ -36,7 +36,16 @@ iPhone — no App Store, no Mac, no build step required.
 - **Concurrency guard** — warns you if another Claude is driving the same
   conversation outside this tmux session.
 - **Codex support** — a dedicated section to continue Codex conversations from
-  your phone, with the `cx` desktop launcher.
+  your phone (with the `cx` desktop launcher):
+  - **Same live agent from PC and phone** — both clients get the same
+    conversation's events; answering a permission on one clears it on the other.
+  - In-app **Stop**, permission prompts, and agent questions; images as
+    attachments, other files as paths in the project folder.
+  - **Per-conversation drafts** (text + staged attachments) saved on the device.
+  - **Search, filter, and pin** Codex conversations; live status shows the
+    running command, and a mid-turn message **steers** it (`turn/steer`).
+  - **Multi-file attach** (up to 10 per message, ≤20 MB each) with thumbnails;
+    **Files → In conversation** lists changes from history with view/download.
 - Sessions, favorite folders, "continue last conversation", and a `cc` desktop
   launcher.
 - **PIN login**; remote access over **Tailscale** (`tailscale serve`) with no
