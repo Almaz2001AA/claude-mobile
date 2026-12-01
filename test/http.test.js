@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
-const { sendJson, readJsonBody, serveStatic } = require('../src/http');
+const { sendJson, readJsonBody, serveStatic, serveFile } = require('../src/http');
 const { tmpDir } = require('./helpers');
 
 // Raw request so the path is sent exactly as written (fetch/URL would normalize %2e%2e away).
@@ -81,4 +81,17 @@ test('serveStatic serves files with types and blocks traversal', async () => {
     assert.equal(await rawStatus(base, '/%2e%2e/%2e%2e/etc/passwd'), 403);
     assert.equal(await rawStatus(base, '/%E0%A4%A'), 400);
   });
+});
+
+test('serveFile handles a read error after stat without an uncaught exception', t => {
+  const { EventEmitter } = require('node:events');
+  const stream = new EventEmitter();
+  stream.pipe = () => {};
+  t.mock.method(fs, 'stat', (_file, callback) => callback(null,{isFile:()=>true,size:5}));
+  t.mock.method(fs, 'createReadStream', () => stream);
+  let destroyed = false;
+  const res = { writeHead() {}, destroy() { destroyed = true; } };
+  serveFile(res, '/tmp/disappeared.txt');
+  assert.doesNotThrow(() => stream.emit('error', new Error('file removed after stat')));
+  assert.equal(destroyed,true);
 });

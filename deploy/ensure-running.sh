@@ -21,6 +21,8 @@ mkdir -p "$TS_DIR" "$LOG_DIR"
 # will try again in a few minutes either way.
 exec 8>"$SCRIPT_LOCK"
 flock -n 8 || exit 0
+# Everything launched below closes fd 8 (`8>&-`): a long-lived child that inherited it would hold
+# SCRIPT_LOCK forever, and every later run would bail out above, silently disabling the watchdog.
 
 # Moves $1 to $1.1 once it grows past MAX_LOG_BYTES, so a cron watchdog that runs forever
 # never lets these grow unbounded. Deliberately simple: one backup generation, no compression.
@@ -36,7 +38,7 @@ rotate_log() {
 if ! pgrep -u "$(id -u)" -f "^[^ ]*tailscaled --tun=userspace-networking" >/dev/null; then
   rotate_log "$LOG_DIR/tailscaled.log"
   setsid nohup tailscaled --tun=userspace-networking --statedir="$TS_DIR" --socket="$TS_SOCK" --port=0 \
-    >>"$LOG_DIR/tailscaled.log" 2>&1 </dev/null &
+    >>"$LOG_DIR/tailscaled.log" 2>&1 </dev/null 8>&- &
 fi
 
 # Exported (allexport) so CLAUDE_MOBILE_LISTEN, CLAUDE_MOBILE_ORIGIN, etc. reach the node
@@ -69,5 +71,5 @@ if ! pgrep -u "$(id -u)" -f "$APP_PATTERN/bin/claude-mobile\.js[[:space:]]+serve
       "$NODE" "$APP_DIR/bin/claude-mobile.js" serve
       sleep 2
     done
-  ' >>"$LOG_DIR/claude-mobile.log" 2>&1 </dev/null &
+  ' >>"$LOG_DIR/claude-mobile.log" 2>&1 </dev/null 8>&- &
 fi

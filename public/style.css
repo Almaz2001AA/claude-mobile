@@ -20,6 +20,7 @@ a { color: inherit; text-decoration: none; }
 button, input, textarea { font: inherit; color: inherit; }
 button { background: var(--panel-2); border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer; }
 button:active { opacity: .7; }
+button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--accent); color: #fff; }
 button.danger { background: var(--danger); color: #fff; }
 button.wide { display: block; width: calc(100% - 32px); margin: 16px; }
@@ -28,7 +29,7 @@ input, textarea { background: var(--panel); border: 1px solid #3a3835; border-ra
 
 .screen { display: flex; flex-direction: column; height: var(--app-height); padding-top: env(safe-area-inset-top); }
 .bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #2f2d2a; }
-.bar h1 { flex: 1; margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar h1 { flex: 1; min-width: 0; margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon-btn { background: none; font-size: 22px; padding: 4px 10px; }
 .tabs { display: flex; background: var(--panel); border-radius: 10px; padding: 2px; }
 .tabs a { padding: 6px 10px; border-radius: 8px; font-size: 14px; color: var(--muted); }
@@ -86,6 +87,7 @@ dialog.sheet label.check input { width: auto; }
 .more { align-self: center; font-size: 14px; }
 .bubble { max-width: 88%; padding: 8px 12px; border-radius: var(--radius); white-space: pre-wrap; word-wrap: break-word; }
 .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; }
+.notice { align-self: center; font-size: 13px; opacity: 0.6; }
 .bubble.assistant { align-self: flex-start; background: var(--panel); }
 .tool { align-self: flex-start; max-width: 100%; }
 .tool-head { background: none; padding: 2px 4px; color: var(--muted); font-size: 14px; text-align: left; }
@@ -169,3 +171,55 @@ dialog.sheet label.check input { width: auto; }
 .quick-add button { flex: 0 0 auto; }
 
 #toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #000; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; max-width: 90%; z-index: 10; }
+
+/* Codex shares chat styles while keeping long approval forms usable on a phone. */
+.scroll > h2 { margin: 16px 16px 0; font-size: 15px; color: var(--muted); }
+.codex-list .session { margin: 8px 16px; }
+.codex-list .session-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.codex-requests { flex: 0 1 auto; min-height: 0; max-height: 45%; overflow-y: auto; }
+.codex-requests pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.codex-requests input[type=checkbox] { width: auto; }
+.codex-requests form { display: flex; flex-direction: column; gap: 8px; }
+dialog.sheet select, .codex-requests select { width: 100%; background: var(--panel); color: var(--text); border: 1px solid #3a3835; border-radius: 10px; padding: 10px 12px; font: inherit; }
+.file-modes { display: flex; gap: 8px; padding: 8px 12px; }
+.file-modes button.active { background: var(--panel-2); color: var(--text); }
+.file-crumbs { padding: 0 12px 8px; font-size: 14px; color: var(--muted); overflow-x: auto; white-space: nowrap; }
+.file-crumbs button { padding: 4px 6px; }
+.file-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+.file-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-bottom: 1px solid var(--panel); color: var(--text); text-decoration: none; text-align: left; width: 100%; background: none; border-radius: 0; }
+.file-name { word-break: break-all; }
+.file-meta { font-size: 12px; color: var(--muted); word-break: break-all; }
+.tool-download { display: inline-block; margin-bottom: 6px; font-size: 14px; }
+.badge { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--panel-2); color: var(--muted); vertical-align: middle; }
+
+/* In-app file viewer (files.js openViewer) */
+.viewer { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+.viewer .back-btn { flex: none; font-size: 16px; }
+.viewer-body { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding: 8px 12px; }
+.viewer-body img, .viewer-body video { display: block; max-width: 100%; margin: 0 auto; }
+.viewer-body iframe { width: 100%; height: 75vh; border: 0; background: #fff; }
+.viewer-body pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; margin: 0; }
+.viewer-info { margin: 0 0 8px; }
+.viewer-actions { display: flex; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #2f2d2a; }
+.viewer-actions button { flex: 1; }
+.codex-image { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 6px; }
+
+.codex-feed { position: relative; flex: 1; min-height: 0; display: flex; }
+.codex-feed .messages { width: 100%; overflow-anchor: none; }
+.jump-latest { position: absolute; right: 12px; bottom: 10px; border: 1px solid var(--accent); box-shadow: 0 2px 12px #0008; font-size: 14px; }
+.copy-answer { display: block; margin-top: 8px; padding: 6px 10px; font-size: 12px; color: var(--muted); }
+.attachment { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow-wrap: anywhere; }
+.attachment img { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; }
+.upload-status { width: 100%; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.codex-filters { display: flex; gap: 8px; margin: 10px 16px 0; }
+.codex-filters input { min-width: 0; flex: 1; }
+.codex-filters select { max-width: 42%; background: var(--panel); color: var(--text); border: 1px solid #3a3835; border-radius: 10px; padding: 8px; font: inherit; font-size: 14px; }
+.codex-session-row { position: relative; margin: 8px 16px; }
+.codex-session-row .session { margin: 0; padding-right: 52px; }
+.pin-thread { position: absolute; top: 4px; right: 4px; width: 44px; min-height: 44px; padding: 4px; background: none; font-size: 24px; color: var(--muted); }
+.pin-thread[aria-pressed=true] { color: var(--warn); }
+.favorite-project { flex: 1 1 100%; min-width: 0; padding: 8px 10px; border-radius: 10px; background: var(--panel); }
+.favorite-name { font-size: 14px; margin-bottom: 6px; overflow-wrap: anywhere; }
+.favorite-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.deleted-file .file-name { text-decoration: line-through; color: var(--muted); }
+.file-modes { flex-wrap: wrap; }

@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { writeJson } = require('./config');
 
-const HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Notification', 'Stop'];
+const HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Notification', 'Stop', 'StopFailure', 'SessionEnd'];
 const TOOL_EVENTS = new Set(['PreToolUse', 'PostToolUse']);
 
 function hookCommand(nodeBin = process.execPath, script = path.resolve(__dirname, '..', 'hooks', 'notify.js')) {

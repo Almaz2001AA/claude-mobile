@@ -1,0 +1,8 @@
+#!/usr/bin/env node
+const { run } = require('../src/cx-launcher');
+
+run(process.argv.slice(2)).then(code => { process.exitCode = code; }).catch(error => {
+  console.error(`cx: ${error.message}`);
+  console.error('Если общий сервер не запущен: codex app-server daemon start');
+  process.exitCode = 1;
+});

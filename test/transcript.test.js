@@ -14,6 +14,7 @@ const TEXT = line({ type: 'assistant', uuid: 'a1', timestamp: 't2', message: { c
 const TOOL = line({ type: 'assistant', uuid: 'a2', message: { content: [{ type: 'tool_use', id: 'toolu_1', name: 'Edit', input: { file_path: '/src/login.tsx', old_string: 'a', new_string: 'b' } }] } });
 const RESULT = line({ type: 'user', uuid: 'u4', message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: [{ type: 'text', text: 'ok' }], is_error: false }] } });
 const SIDECHAIN = line({ type: 'assistant', uuid: 'a3', isSidechain: true, message: { content: [{ type: 'text', text: 'subagent' }] } });
+const COMPACT = line({ type: 'user', uuid: 'u5', timestamp: 't3', isCompactSummary: true, isVisibleInTranscriptOnly: true, message: { role: 'user', content: 'This session is being continued from a previous conversation...' } });
 const OTHER = line({ type: 'file-history-snapshot', snapshot: {} });
 
 test('parseLine maps user, assistant, tool_use and tool_result', () => {
@@ -88,4 +89,8 @@ test('TranscriptTail tolerates a missing file', async () => {
   tail.start();
   await new Promise((r) => setTimeout(r, 40));
   tail.stop();
+});
+
+test('parseLine turns a compaction summary into a one-line notice', () => {
+  assert.deepEqual(parseLine(COMPACT), [{ kind: 'notice', id: 'u5', text: 'Контекст сжат — разговор продолжается', ts: 't3' }]);
 });

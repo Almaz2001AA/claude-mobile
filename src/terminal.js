@@ -29,6 +29,7 @@ function attachTerminal(ws, { sessions, name, cols, rows }) {
     } catch {
       return;
     }
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
     if (msg.t === 'in' && typeof msg.d === 'string') {
       term.write(msg.d);
     } else if (msg.t === 'resize') {

@@ -14,6 +14,13 @@ function validateName(name) {
   return name;
 }
 
+// Where `claude` can only reach Anthropic through a proxy (e.g. a shell alias adds HTTPS_PROXY),
+// a tmux session doesn't get it and Claude falls back to the login screen. CLAUDE_MOBILE_CLAUDE_PROXY
+// passes it into every session explicitly.
+function proxyEnvArgs(proxy = process.env.CLAUDE_MOBILE_CLAUDE_PROXY) {
+  return proxy ? ['-e', `HTTPS_PROXY=${proxy}`, '-e', `HTTP_PROXY=${proxy}`] : [];
+}
+
 // The only place in the app that runs tmux. Arguments are passed as an array, never through a shell.
 class SessionManager {
   constructor({ socket = null, claudeCmd = 'claude', projectsRoot } = {}) {
@@ -89,7 +96,7 @@ class SessionManager {
     // folder has none on file yet, killing the session on the spot: only pass it when one exists.
     const doResume = resume && hasConversation(cwd, this.projectsRoot);
     const cmd = doResume ? `${this.claudeCmd} --continue` : this.claudeCmd;
-    await this.tmux(['new-session', '-d', '-s', `${PREFIX}${name}`, '-c', cwd, cmd]);
+    await this.tmux(['new-session', '-d', '-s', `${PREFIX}${name}`, ...proxyEnvArgs(), '-c', cwd, cmd]);
   }
 
   async kill(name) {

@@ -71,6 +71,13 @@ test('static files and vendor files are public', async () => {
   assert.equal((await fetch(`${base}/vendor/other.js`)).status, 404);
 });
 
+test('malformed request URL returns 400 instead of rejecting the request handler', async () => {
+  let statusCode;
+  const res={writeHead(code){statusCode=code;},end(){}};
+  await assert.doesNotReject(app.handle({url:'//[::',method:'GET',headers:{}},res));
+  assert.equal(statusCode,400);
+});
+
 test('API requires login; wrong PIN is 401; right PIN sets a secure cookie', async () => {
   assert.equal((await fetch(`${base}/api/sessions`)).status, 401);
   assert.equal((await fetch(`${base}/api/nope`)).status, 404);
@@ -81,7 +88,9 @@ test('API requires login; wrong PIN is 401; right PIN sets a secure cookie', asy
   const setCookie = good.headers.get('set-cookie');
   assert.match(setCookie, /^cm_auth=\d+\.[0-9a-f]+; HttpOnly; Secure; SameSite=Strict; Path=\/; Max-Age=2592000$/);
   cookie = setCookie.split(';')[0];
-  assert.deepEqual(await (await call('GET', '/api/me')).json(), { ok: true });
+  const me = await call('GET', '/api/me');
+  assert.deepEqual(await me.json(), { ok: true });
+  assert.match(me.headers.get('set-cookie'), /^cm_auth=\d+\.[0-9a-f]+; .*Max-Age=2592000$/, 'opening the app renews the login');
 });
 
 test('state-changing /api requests need a matching Origin when one is sent, but a missing Origin is allowed', async () => {
@@ -304,6 +313,26 @@ test('upload stores the raw body; into <session folder>/uploads when the session
     assert.equal(path.dirname(inSession.path), path.join(fs.realpathSync(project), 'uploads'));
   } finally {
     await sessions.kill('upproj');
+  }
+});
+
+test('files: list, recent and download inside the session folder; login required', async () => {
+  const project = fs.mkdtempSync(path.join(dir, 'files-'));
+  fs.writeFileSync(path.join(project, 'report.txt'), 'REPORT');
+  await sessions.create('filesproj', project);
+  try {
+    assert.equal((await fetch(`${base}/api/sessions/filesproj/download?path=report.txt`)).status, 401);
+    const list = await (await call('GET', '/api/sessions/filesproj/files')).json();
+    assert.deepEqual(list.entries.map((e) => e.name), ['report.txt']);
+    assert.deepEqual((await (await call('GET', '/api/sessions/filesproj/files/recent')).json()).map((f) => f.path), ['report.txt']);
+    const dl = await call('GET', '/api/sessions/filesproj/download?path=report.txt');
+    assert.equal(dl.status, 200);
+    assert.equal(await dl.text(), 'REPORT');
+    assert.equal((await call('GET', '/api/sessions/filesproj/download?path=..%2Fsecret')).status, 404);
+    assert.equal((await call('GET', `/api/sessions/filesproj/download?path=${encodeURIComponent(path.join(dir, 'links.json'))}`)).status, 403);
+    assert.equal((await call('GET', '/api/sessions/nosuch/files')).status, 404);
+  } finally {
+    await sessions.kill('filesproj');
   }
 });
 

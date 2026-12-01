@@ -1,5 +1,7 @@
 import { h, toast, formatAgo } from '../ui.js';
 import { api } from '../api.js';
+import { statusText, filterThreads, latestThread } from '../codex-model.js';
+import { codexState } from '../codex-state.js';
 
 const STATUS = {
   working: { icon: '●', label: 'Работает…', cls: 'working' },
@@ -46,10 +48,19 @@ function enableSwipe(wrap, card) {
 
 export function renderSessions(root) {
   const list = h('div', { class: 'session-list' });
+  const codexList = h('div', { class: 'session-list codex-list' });
+  const codexError = h('p', { class: 'empty', hidden: true });
   const favoritesSection = h('div', { class: 'favorites-section', hidden: true });
   const favoritesChips = h('div', { class: 'favorites-chips' });
   let stopped = false;
   let openDialog = null;
+  let threads = [];
+  const preferences = codexState.preferences();
+  const search = h('input', { type: 'search', placeholder: 'Поиск разговоров Codex…', 'aria-label': 'Поиск разговоров Codex', oninput: renderCodexList });
+  search.value = preferences.query;
+  const filter = h('select', { 'aria-label': 'Фильтр разговоров Codex', onchange: renderCodexList },
+    h('option', { value: 'all' }, 'Все'), h('option', { value: 'working' }, 'Работает'), h('option', { value: 'waiting' }, 'Ждёт ответа'));
+  filter.value = preferences.filter;
 
   favoritesSection.append(h('h2', {}, 'Избранное'), favoritesChips);
 
@@ -57,14 +68,56 @@ export function renderSessions(root) {
     h('header', { class: 'bar' },
       h('h1', {}, 'Сессии'),
       h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': 'Настройки' }, '⚙️')),
-    h('div', { class: 'scroll' }, favoritesSection, list, h('button', { class: 'primary wide', onclick: openCreate }, '+ Новая сессия'))));
+    h('div', { class: 'scroll' }, favoritesSection, h('h2', {}, 'Claude'), list, h('h2', {}, 'Codex'),
+      h('div', { class: 'codex-filters' }, search, filter), codexError, codexList,
+      h('button', { class: 'primary wide', onclick: () => openCreate() }, '+ Новая сессия'))));
+
+  async function openFavoriteCodex(favorite, fresh, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      // Refresh before choosing so a recently opened desktop conversation is included.
+      const current = fresh ? null : latestThread(await listCodexThreads(), favorite.cwd);
+      const id = current?.id || (await api('POST', '/api/codex/threads', { cwd: favorite.cwd })).thread.id;
+      if (!stopped) location.hash = `#/codex/${encodeURIComponent(id)}`;
+    } catch (err) { if (!stopped) toast(err.message); }
+    finally { button.disabled = false; }
+  }
+
+  async function listCodexThreads() {
+    const found = new Map(), cursors = new Set();
+    let cursor;
+    do {
+      const result = await api('GET', `/api/codex/threads${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
+      for (const thread of result.data || []) found.set(thread.id, thread);
+      cursor = result.nextCursor;
+      if (cursor && cursors.has(cursor)) throw new Error('Не удалось загрузить список разговоров');
+      if (cursor) cursors.add(cursor);
+    } while (cursor && !stopped);
+    return [...found.values()];
+  }
+
+  let listSignature = '';
+  function renderCodexList() {
+    codexState.savePreferences({ query: search.value, filter: filter.value });
+    const pins = codexState.pins();
+    const visible = filterThreads(threads, { query: search.value, filter: filter.value, pins });
+    const ages = visible.map(thread => formatAgo((thread.updatedAt || thread.createdAt || Date.now() / 1000) * 1000));
+    const signature = JSON.stringify([visible, pins, ages]);
+    if (signature === listSignature) return;
+    listSignature = signature;
+    codexList.replaceChildren(...(visible.length ? visible.map(codexRow) : [h('p', { class: 'empty' },
+      threads.length ? 'По этому запросу разговоров нет' : 'Нет разговоров Codex')]));
+  }
 
   async function refreshFavorites() {
     try {
       const favorites = await api('GET', '/api/favorites');
       if (stopped) return;
       favoritesSection.hidden = favorites.length === 0;
-      favoritesChips.replaceChildren(...favorites.map((fav) => h('button', {
+      favoritesChips.replaceChildren(...favorites.map((fav) => h('div', { class: 'favorite-project' },
+        h('div', { class: 'favorite-name' }, fav.name),
+        h('div', { class: 'favorite-actions' }, h('button', {
         class: 'chip',
         onclick: async () => {
           try {
@@ -74,20 +127,49 @@ export function renderSessions(root) {
             toast(err.message);
           }
         },
-      }, fav.name)));
+      }, 'Claude'),
+        h('button', { class: 'chip', onclick: (event) => openFavoriteCodex(fav, false, event.currentTarget) }, 'Codex'),
+        h('button', { class: 'chip', 'aria-label': `Новый разговор Codex: ${fav.name}`, onclick: (event) => openFavoriteCodex(fav, true, event.currentTarget) }, '+ Codex')))));
     } catch (err) {
       if (err.status !== 401) toast(err.message);
     }
   }
 
+  let refreshingClaude = false;
+  let refreshingCodex = false;
   async function refresh() {
-    try {
-      const sessions = await api('GET', '/api/sessions');
-      if (stopped) return;
-      list.replaceChildren(...(sessions.length ? sessions.map(row) : [h('p', { class: 'empty' }, 'Нет запущенных сессий')]));
-    } catch (err) {
-      if (err.status !== 401) toast(err.message);
+    if (!refreshingClaude) {
+      refreshingClaude = true;
+      api('GET', '/api/sessions').then((sessions) => {
+        if (!stopped) list.replaceChildren(...(sessions.length ? sessions.map(row) : [h('p', { class: 'empty' }, 'Нет запущенных сессий')]));
+      }).catch((err) => { if (!stopped && err.status !== 401) toast(err.message); }).finally(() => { refreshingClaude = false; });
     }
+    if (!refreshingCodex) {
+      refreshingCodex = true;
+      listCodexThreads().then((result) => {
+        if (stopped) return;
+        threads = result;
+        codexError.hidden = true;
+        renderCodexList();
+      }).catch((err) => {
+        if (!stopped) { codexError.hidden = false; codexError.textContent = err.message; }
+      }).finally(() => { refreshingCodex = false; });
+    }
+  }
+
+  function codexRow(thread) {
+    // Same card as a Claude session's (row below): status dot + name, folder, status · time.
+    const [icon, ...label] = statusText(thread).split(' ');
+    const cls = icon === '◐' ? 'waiting' : icon === '●' ? 'working' : 'idle';
+    const pinned = codexState.pins().includes(thread.id);
+    const card = h('a', { class: `session ${cls}`, href: `#/codex/${encodeURIComponent(thread.id)}` },
+      h('div', { class: 'session-title' }, h('span', { class: 'dot' }, icon), ' ', thread.name || thread.preview || thread.id.slice(0, 8)),
+      h('div', { class: 'session-cwd' }, thread.cwd || ''),
+      h('div', { class: 'session-meta' }, `${label.join(' ')} · ${formatAgo((thread.updatedAt || thread.createdAt || Date.now() / 1000) * 1000)}`));
+    return h('div', { class: 'codex-session-row' }, card,
+      h('button', { class: 'pin-thread', 'aria-label': `${pinned ? 'Открепить' : 'Закрепить'} разговор ${thread.name || thread.preview || thread.id}`, 'aria-pressed': String(pinned), onclick: () => {
+        codexState.togglePin(thread.id); renderCodexList();
+      } }, pinned ? '★' : '☆'));
   }
 
   function row(s) {
@@ -125,7 +207,9 @@ export function renderSessions(root) {
   }
 
   function openCreate() {
+    let creating = false;
     const noAuto = { autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' };
+    const provider = h('select', {}, h('option', { value: 'claude' }, 'Claude'), h('option', { value: 'codex' }, 'Codex'));
     const nameInput = h('input', { placeholder: 'my-app', ...noAuto });
     const cwdInput = h('input', { placeholder: '/home/user/projects/…', ...noAuto });
     const chips = h('div', { class: 'chips' });
@@ -136,13 +220,25 @@ export function renderSessions(root) {
       h('form', {
         onsubmit: async (e) => {
           e.preventDefault();
+          if (creating) return;
+          creating = true;
+          const submit = e.currentTarget.querySelector('[type=submit]');
+          submit.disabled = true;
           error.textContent = '';
           const name = nameInput.value.trim();
           const cwd = cwdInput.value.trim();
           try {
+            if (provider.value === 'codex') {
+              const result = await api('POST', '/api/codex/threads', { cwd });
+              if (favoriteInput.checked) await addFavorite(name || suggestName(cwd), cwd);
+              dialog.close();
+              location.hash = `#/codex/${result.thread.id}`;
+              return;
+            }
             await api('POST', '/api/sessions', { name, cwd, resume: resumeInput.checked });
           } catch (err) {
             error.textContent = err.message;
+            creating = false; submit.disabled = false;
             return;
           }
           if (favoriteInput.checked) await addFavorite(name, cwd);
@@ -151,6 +247,7 @@ export function renderSessions(root) {
         },
       },
       h('h2', {}, 'Новая сессия'),
+      h('label', {}, 'Агент', provider),
       h('label', {}, 'Имя (латиница, цифры, дефис)', nameInput),
       h('label', {}, 'Папка', cwdInput),
       chips,
@@ -160,6 +257,14 @@ export function renderSessions(root) {
       h('div', { class: 'row' },
         h('button', { type: 'button', onclick: () => dialog.close() }, 'Отмена'),
         h('button', { type: 'submit', class: 'primary' }, 'Создать'))));
+    function updateCreateFields() {
+      const codex = provider.value === 'codex';
+      resumeInput.disabled = codex; resumeInput.closest('label').hidden = codex;
+      nameInput.disabled = codex && !favoriteInput.checked;
+      nameInput.closest('label').hidden = nameInput.disabled;
+    }
+    provider.addEventListener('change', updateCreateFields);
+    favoriteInput.addEventListener('change', updateCreateFields);
     dialog.addEventListener('close', () => {
       if (openDialog === dialog) openDialog = null;
       dialog.remove();

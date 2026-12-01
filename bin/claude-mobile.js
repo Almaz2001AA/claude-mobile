@@ -18,6 +18,7 @@ const { Favorites } = require('../src/favorites');
 const { wireNotifications } = require('../src/notifier');
 const { TelegramNotifier } = require('../src/telegram');
 const { createApp } = require('../src/server');
+const { CodexAdapter } = require('../src/codex');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -51,7 +52,9 @@ function serve() {
   const viewers = new Viewers();
   const telegram = new TelegramNotifier({ settingsFile: paths.telegram, viewers, origin: process.env.CLAUDE_MOBILE_ORIGIN || null });
   wireNotifications({ status, push, viewers, telegram });
+  const codex = new CodexAdapter({ socketPath: process.env.CLAUDE_MOBILE_CODEX_SOCKET || undefined });
   const app = createApp({
+    codex,
     sessions,
     input: new InputSender({ sessions }),
     status,

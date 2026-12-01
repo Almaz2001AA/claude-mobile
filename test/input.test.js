@@ -97,3 +97,13 @@ test('answerPermission refuses when no dialog is shown', async () => {
   await assert.rejects(input.answerPermission('nodialog', '1'), (err) => err.status === 409);
   await sessions.kill('nodialog');
 });
+
+test('simultaneous messages to one session stay separate instead of merging before Enter', async () => {
+  await sessions.create('ordered', tmpDir());
+  try {
+    await Promise.all([input.sendText('ordered','FIRST_MESSAGE'),input.sendText('ordered','SECOND_MESSAGE')]);
+    const text=await sessions.capture('ordered');
+    assert.ok(!text.includes('FIRST_MESSAGESECOND_MESSAGE'),text);
+    assert.ok(text.includes('FIRST_MESSAGE') && text.includes('SECOND_MESSAGE'));
+  } finally { await sessions.kill('ordered'); }
+});

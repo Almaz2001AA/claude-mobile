@@ -1,98 +1,113 @@
 # claude-mobile
 
-Node.js server + PWA for controlling Claude Code sessions running in tmux
-(`claude-<name>`) from an iPhone. No build step — the client is vanilla ES
-modules served straight from `public/`.
+Control your **Claude Code** (and **Codex**) sessions from your phone.
 
-Веб-приложение для iPhone (PWA, без App Store и Mac), через которое можно
-продолжать те же сессии Claude Code, что открыты на компьютере: Claude
-работает на сервере внутри tmux, а ПК (по SSH) и телефон подключаются к одной
-и той же сессии.
+claude-mobile is a small Node.js server plus a vanilla-JS PWA. Claude Code runs
+on your server inside `tmux`; your desktop (over SSH) and your phone connect to
+the *same* session, so you can start work at your desk and keep going from an
+iPhone — no App Store, no Mac, no build step required.
 
-Возможности:
+> The web client is plain ES modules served straight from `public/`. There is
+> nothing to bundle or compile.
 
-- **Чат** — история разговора из транскрипта Claude Code: Markdown, карточки
-  инструментов, цветной diff правок, ответы на запросы разрешений кнопками,
-  загрузка файлов, быстрые команды.
-- **Терминал** — полноценный `tmux attach` через xterm.js с панелью клавиш.
-- **Push-уведомления** на iPhone: «Claude закончил» и «нужно разрешение»
-  (через хуки Claude Code); не приходят, если чат и так открыт.
-- **Telegram** — копия уведомления, если вы не отреагировали за N минут.
-- **Предупреждение**, если тот же разговор параллельно ведёт другой Claude
-  вне этой tmux-сессии.
-- Сессии, избранные папки, «продолжить последний разговор», команда `cc` для
-  ПК.
-- Вход по PIN; доступ снаружи — через Tailscale (`tailscale serve`), без
-  открытых портов.
+## Features
 
-Требования: Linux-сервер с Node.js ≥ 22 (для Telegram через прокси — ≥ 24.5),
-tmux, Claude Code; Tailscale на сервере и iPhone (iOS 16.4+ для push).
-Лицензия — MIT.
+- **Chat** — the live conversation from Claude Code's transcript: Markdown,
+  tool cards, colored diffs of edits, approve/deny permission prompts with a
+  tap, file uploads, and quick commands.
+- **Terminal** — a full `tmux attach` in the browser via xterm.js, with a
+  dedicated key bar for mobile.
+- **Push notifications** on iPhone — "Claude is done" and "needs permission"
+  (wired through Claude Code hooks). Suppressed while you already have the chat
+  open.
+- **Telegram fallback** — the same notification is mirrored to Telegram if you
+  don't react within N minutes.
+- **Concurrency guard** — warns you if another Claude is driving the same
+  conversation outside this tmux session.
+- **Codex support** — a dedicated section to continue Codex conversations from
+  your phone, with the `cx` desktop launcher.
+- Sessions, favorite folders, "continue last conversation", and a `cc` desktop
+  launcher.
+- **PIN login**; remote access over **Tailscale** (`tailscale serve`) with no
+  open ports.
 
-## Running
+## Requirements
+
+- Linux server with **Node.js ≥ 22** (≥ 24.5 for Telegram via a proxy)
+- `tmux` and **Claude Code**
+- **Tailscale** on both the server and the phone (iOS 16.4+ for push)
+
+## Quick start
 
 ```sh
 npm install
-node bin/claude-mobile.js set-pin      # first-time setup
-node bin/claude-mobile.js install-hooks
-npm start                              # or: node bin/claude-mobile.js serve
+node bin/claude-mobile.js set-pin        # set a 6–8 digit PIN
+node bin/claude-mobile.js install-hooks  # wire up Claude Code notifications
+npm start                                # or: node bin/claude-mobile.js serve
 ```
 
 `npm test` runs the whole suite (`node --test`).
 
-## Быстрый запуск с ПК: cc
+Copy `.env.example` to `~/.config/claude-mobile/env` and adjust as needed — all
+values are optional with sensible defaults.
 
-`bin/cc` — маленький bash-скрипт для запуска и подключения к тем же
-tmux-сессиям `claude-<name>`, что видит приложение на телефоне, прямо с
-компьютера по SSH.
+## Desktop launcher: `cc`
 
-Установка (один раз на сервере):
-
-```sh
-ln -s /home/user/claude-mobile/bin/cc ~/.local/bin/cc
-```
-
-Использование:
+`bin/cc` is a small bash script that starts and attaches to the same
+`claude-<name>` tmux sessions the phone app sees, right from your computer over
+SSH.
 
 ```sh
-cc                 # открыть/создать сессию для текущей папки ($PWD)
-cc my-app        # по имени из «Избранного» в приложении, если такое есть
-cc /home/user/projects/app   # либо по пути — имя сессии возьмётся из basename
-cc -n              # начать НОВЫЙ разговор (без --continue) для текущей папки
-cc -n my-app     # то же, но для избранного/пути
-cc ls              # список запущенных сессий claude-* (имя и путь)
+ln -s "$PWD/bin/cc" ~/.local/bin/cc   # one-time, on the server
+
+cc                        # open/create a session for the current folder ($PWD)
+cc my-app                 # by a favorite name from the app, if it exists
+cc /path/to/project       # or by path — the session name is the basename
+cc -n                     # start a NEW conversation (no --continue)
+cc ls                     # list running claude-* sessions (name and path)
 ```
 
-Если сессия `claude-<name>` уже запущена — `cc` просто подключается к ней
-(через `tmux switch-client`, если вы уже внутри tmux, иначе `tmux attach`).
-Если нет — создаёт её (`tmux new-session ... claude --continue`, если только
-не передан `-n`) и затем подключается.
+If the session already exists, `cc` just attaches (via `tmux switch-client`
+when you're already inside tmux, otherwise `tmux attach`). Otherwise it creates
+it (`tmux new-session ... claude --continue`, unless `-n` is passed) and
+attaches.
 
-Если указанное имя не найдено ни в избранном, ни как существующая папка,
-`cc` завершится с ошибкой:
+### Calling it from a Windows PC (PowerShell)
 
-```
-Не найдено: <имя>. Добавьте папку в избранное в приложении или укажите путь.
-```
-
-### Быстрый вызов с домашнего компьютера (PowerShell)
-
-Чтобы набирать `cc <имя>` прямо в Windows Terminal / PowerShell и попадать
-на сервер по SSH, добавьте функцию в свой профиль (`notepad $PROFILE`,
-создать файл, если его ещё нет):
+Add a function to your profile (`notepad $PROFILE`) so `cc <name>` jumps onto
+the server over SSH:
 
 ```powershell
 function cc { ssh -t user@<server> "~/.local/bin/cc $args" }
 ```
 
-Замените `<server>` на адрес сервера (например, Tailscale-имя машины).
-После сохранения профиля откройте новое окно PowerShell — и `cc`, `cc ls`,
-`cc -n my-app` и т. д. будут работать так же, как на самом сервере.
+Replace `<server>` with your server's address (e.g. its Tailscale name).
 
-## Развёртывание
+## Codex launcher: `cx`
 
-Реально работает так: без root, без systemd (см. исключение в конце) —
-процесс пользователя, поднятый через cron, HTTPS через `tailscale serve`.
+`cx` opens the standard Codex in your terminal and connects it to the same
+shared daemon the mobile app uses.
+
+```sh
+ln -s "$PWD/bin/cx" ~/.local/bin/cx
+
+cx                        # continue the current folder's conversation
+cx /path/to/project       # open a specific project's conversation
+cx my-app                 # a favorite folder from the app
+cx -n                     # new conversation
+cx ls                     # list conversations
+```
+
+It picks the most recently active conversation for the folder, or starts a new
+one when there's no history. On the phone, the same conversation appears under
+the **Codex** section. Send a first message so a new conversation is persisted
+and shows up in the list. If the shared daemon isn't running, start it with
+`codex app-server daemon start`.
+
+## Deployment (rootless, Tailscale)
+
+A production setup that needs no root and no systemd: a user process kept alive
+by cron, served over HTTPS by `tailscale serve`.
 
 ### 1. tailscaled (userspace, rootless)
 
@@ -103,115 +118,100 @@ function cc { ssh -t user@<server> "~/.local/bin/cc $args" }
   --port=0
 ```
 
-Запускается и поддерживается автоматически через `deploy/ensure-running.sh`
-(см. п. 4) — руками эту команду запускать не нужно.
+This is started and kept alive automatically by `deploy/ensure-running.sh`
+(step 4) — you don't run it by hand.
 
-### 2. HTTPS — `tailscale serve`
+### 2. HTTPS via `tailscale serve`
 
 ```sh
 ~/.local/bin/tailscale --socket=~/.local/share/tailscale/tailscaled.sock \
   serve --bg 8787
 ```
 
-Проксирует `https://<имя-машины>.<tailnet>.ts.net` → `http://127.0.0.1:8787`
-(доступно только участникам вашего tailnet). Текущая конфигурация:
-`tailscale --socket=... serve status`.
+This proxies `https://<machine>.<tailnet>.ts.net` → `http://127.0.0.1:8787`,
+reachable only by members of your tailnet.
 
-Альтернатива TCP — Unix-сокет, чтобы порт 8787 не был виден вообще никому
-локально, кроме самого процесса (полезно, если на машине есть другие
-локальные пользователи; см. `CLAUDE_MOBILE_LISTEN` в п. 3). Установленная
-версия tailscale (1.102.4) это поддерживает:
+To hide the TCP port from other local users entirely, serve a Unix socket
+instead (see `CLAUDE_MOBILE_LISTEN`):
 
 ```sh
 tailscale --socket=~/.local/share/tailscale/tailscaled.sock \
   serve --bg unix:$HOME/.local/state/claude-mobile/http.sock
 ```
 
-(`tailscale serve --help` перечисляет `unix:/path/to.sock` как допустимую
-цель наравне с портом/URL.)
+### 3. Environment file: `~/.config/claude-mobile/env`
 
-### 3. `~/.config/claude-mobile/env`
-
-Простой файл вида `KEY=VALUE`, по одной переменной на строку, без кавычек
-и `export`. Читается `deploy/ensure-running.sh` при каждом запуске (и
-пробрасывается в процесс claude-mobile), а также `hooks/notify.js` — но
-только ради `CLAUDE_MOBILE_LISTEN`/`CLAUDE_MOBILE_PORT` (хук выполняется
-внутри сессии Claude, где остальных переменных claude-mobile нет).
+A simple `KEY=VALUE` file, one per line, no quotes or `export`. See
+`.env.example` for the full list. The important one behind a proxy:
 
 ```
-CLAUDE_MOBILE_ORIGIN=https://<имя-машины>.<tailnet>.ts.net
-# опционально, см. п. 2: слушать unix-сокет вместо 127.0.0.1:8787
-# CLAUDE_MOBILE_LISTEN=unix:/home/user/.local/state/claude-mobile/http.sock
-# опционально: HTTP-прокси для Telegram (если api.telegram.org напрямую недоступен)
-# CLAUDE_MOBILE_TELEGRAM_PROXY=http://127.0.0.1:7890
+CLAUDE_MOBILE_ORIGIN=https://<machine>.<tailnet>.ts.net
 ```
 
-Дублирование уведомлений в Telegram (включается и настраивается в приложении,
-«Настройки → Дублировать в Telegram»): если через 5/10/30 минут после
-«Claude закончил» / «нужно разрешение» вы не ответили Claude и не открыли чат
-сессии, то же уведомление (без текста ответа) приходит в Telegram. Бот и
-получатели берутся из настроек Telegram-канала Claude Code:
-`~/.claude/channels/telegram/.env` (`TELEGRAM_BOT_TOKEN`) и `access.json`
-(`allowFrom`).
+`CLAUDE_MOBILE_ORIGIN` is required when running behind a proxy: without it the
+server compares the `Origin` header against the request `Host`, which won't
+match what the browser sees behind `tailscale serve`.
 
-`CLAUDE_MOBILE_ORIGIN` обязателен при работе через прокси: без него сервер
-сверяет заголовок `Origin` с `Host`/`X-Forwarded-Host` запроса, а за
-`tailscale serve` они не совпадают с тем, что видит браузер.
-
-### 4. Автозапуск и watchdog — crontab
+### 4. Autostart + watchdog via cron
 
 ```
-@reboot /home/user/claude-mobile/deploy/ensure-running.sh
-*/5 * * * * /home/user/claude-mobile/deploy/ensure-running.sh
+@reboot /path/to/claude-mobile/deploy/ensure-running.sh
+*/5 * * * * /path/to/claude-mobile/deploy/ensure-running.sh
 ```
 
-`deploy/ensure-running.sh` (POSIX `sh`, идемпотентен):
+`deploy/ensure-running.sh` (POSIX `sh`, idempotent):
 
-- поднимает `tailscaled`, если он ещё не запущён;
-- запускает claude-mobile внутри цикла перезапуска
-  (`while :; do node ...; sleep 2; done` под `setsid`), поэтому падение
-  процесса чинится за пару секунд, а не ждёт следующего cron-тика (до 5 минут);
-- не даёт двум запускам скрипта или двум циклам перезапуска работать
-  параллельно — через `flock -n` на лок-файлах в `~/.local/state/claude-mobile/`;
-- узнаёт, что claude-mobile уже запущен, по пути до самого приложения
-  (`.../bin/claude-mobile.js serve`), а не по конкретному пути до `node` —
-  тот меняется при обновлении nvm и с хардкодом однажды приводил бы к
-  повторному (падающему на EADDRINUSE) запуску;
-- пробрасывает `CLAUDE_MOBILE_LISTEN` и остальные переменные из
-  `~/.config/claude-mobile/env` в процесс claude-mobile;
-- делает простую ротацию логов: если лог больше 5 МБ, переносит его в
-  `<файл>.1` (одно поколение, без сжатия) перед следующим запуском.
+- starts `tailscaled` if it isn't already running;
+- runs claude-mobile inside a restart loop (`while :; do node ...; sleep 2; done`
+  under `setsid`), so a crash recovers in seconds rather than at the next cron
+  tick;
+- prevents two script runs or two restart loops from racing, via `flock -n`
+  lock files in `~/.local/state/claude-mobile/`;
+- detects an already-running instance by the app path, not the `node` path
+  (which drifts across nvm upgrades);
+- rotates logs once past 5 MB.
 
-Логи: `~/.local/state/claude-mobile/tailscaled.log` и
-`~/.local/state/claude-mobile/claude-mobile.log`.
+Logs live in `~/.local/state/claude-mobile/`.
 
-Хотите перезапустить сервис руками — не убивайте `node` напрямую (watchdog
-его тут же поднимет обратно, но без вашего PIN-файла запуск не пройдёт):
+To restart by hand, don't kill `node` directly (the watchdog brings it right
+back):
+
 ```sh
 pkill -f 'claude-mobile.js serve'
-deploy/ensure-running.sh   # поднимет заново в течение секунд
+deploy/ensure-running.sh   # back up within seconds
 ```
 
-На хосте с включённым `loginctl enable-linger` (пользовательские сервисы
-переживают выход из системы) вместо cron-скрипта можно использовать
-готовый systemd user-unit `deploy/claude-mobile.service`
-(`systemctl --user enable --now claude-mobile`) — это альтернатива, а не то,
-что реально запущено на этом сервере: unit не поднимает `tailscaled` и не
-делает watchdog-цикл, только `Restart=on-failure`.
+On a host with `loginctl enable-linger`, you can instead use the included
+systemd user unit `deploy/claude-mobile.service`
+(`systemctl --user enable --now claude-mobile`). Note this unit only restarts
+on failure — it does not start `tailscaled` or run the watchdog loop.
 
-### 5. Смена PIN
+### 5. Changing the PIN
 
 ```sh
-node bin/claude-mobile.js set-pin   # 6–8 цифр
+node bin/claude-mobile.js set-pin   # 6–8 digits
 ```
 
-Перезапускать сервис не нужно: работающий процесс сам подхватывает новый
-PIN-хэш и новый cookie-secret (дешёвая проверка `mtime` файлов при каждом
-входе/проверке куки) — это разлогинивает все устройства сразу.
+No restart needed: the running process picks up the new PIN hash and a fresh
+cookie secret (a cheap `mtime` check on each login), which logs out all devices
+at once.
 
 ### 6. iPhone
 
-Телефон должен быть участником того же tailnet. Откройте в Safari
-`https://<имя-машины>.<tailnet>.ts.net`, войдите по PIN, затем
-«Поделиться» → «На экран "Домой"» — только так PWA получает push-уведомления
-и полноэкранный режим без адресной строки Safari.
+The phone must be on the same tailnet. Open
+`https://<machine>.<tailnet>.ts.net` in Safari, log in with your PIN, then
+**Share → Add to Home Screen** — this is what gives the PWA push notifications
+and full-screen mode without Safari's address bar.
+
+## Telegram fallback (optional)
+
+Enable it in the app under **Settings → Mirror to Telegram**. If you don't
+answer Claude or open the session chat within 5/10/30 minutes of a "done" /
+"needs permission" event, the same notification (without any reply text) is
+sent to Telegram. The bot and recipients are read from Claude Code's Telegram
+channel config: `~/.claude/channels/telegram/.env` (`TELEGRAM_BOT_TOKEN`) and
+`access.json` (`allowFrom`).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -38,5 +38,6 @@ export function sessionHeader(name, active) {
     h('h1', {}, name),
     h('nav', { class: 'tabs' },
       h('a', { href: `#/s/${name}/chat`, class: active === 'chat' ? 'active' : '' }, 'Чат'),
-      h('a', { href: `#/s/${name}/term`, class: active === 'term' ? 'active' : '' }, 'Терминал')));
+      h('a', { href: `#/s/${name}/term`, class: active === 'term' ? 'active' : '' }, 'Терминал'),
+      h('a', { href: `#/s/${name}/files`, class: active === 'files' ? 'active' : '' }, 'Файлы')));
 }

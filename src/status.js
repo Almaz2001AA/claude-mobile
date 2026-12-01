@@ -56,6 +56,8 @@ class StatusStore extends EventEmitter {
         next.message = event.message || '';
         break;
       case 'Stop':
+      case 'StopFailure':
+      case 'SessionEnd':
         next.status = 'idle';
         next.message = null;
         break;

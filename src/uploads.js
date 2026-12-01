@@ -32,7 +32,16 @@ async function saveUpload(req, dir, { filename = '', maxBytes = MAX_BYTES, now =
   const base = safeBase(filename);
   const stem = `${stamp(now)}${base ? `-${base}` : ''}`;
   let file = path.join(dir, `${stem}${safeExt(filename)}`);
-  if (fs.existsSync(file)) file = path.join(dir, `${stem}-${crypto.randomBytes(3).toString('hex')}${safeExt(filename)}`);
+  // Reserve the name atomically before streaming. An existsSync check races with another
+  // request; its EEXIST cleanup used to unlink the other upload's successfully written file.
+  let fd;
+  while (fd === undefined) {
+    try { fd = fs.openSync(file, 'wx', 0o600); }
+    catch (err) {
+      if (err.code !== 'EEXIST') throw new UserError('Не удалось сохранить файл', 500);
+      file = path.join(dir, `${stem}-${crypto.randomBytes(3).toString('hex')}${safeExt(filename)}`);
+    }
+  }
   let size = 0;
   const limiter = new Transform({
     transform(chunk, _enc, cb) {
@@ -42,7 +51,7 @@ async function saveUpload(req, dir, { filename = '', maxBytes = MAX_BYTES, now =
     },
   });
   try {
-    await pipeline(req, limiter, fs.createWriteStream(file, { mode: 0o600, flags: 'wx' }));
+    await pipeline(req, limiter, fs.createWriteStream(file, { fd, autoClose: true }));
   } catch (err) {
     fs.rmSync(file, { force: true });
     throw err instanceof UserError ? err : new UserError('Не удалось сохранить файл', 500);

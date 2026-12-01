@@ -5,19 +5,25 @@ import { renderSessions } from './views/sessions.js';
 import { renderChat } from './views/chat.js';
 import { renderTerminal } from './views/terminal.js';
 import { renderSettings } from './views/settings.js';
+import { renderCodex } from './views/codex.js';
+import { renderFiles } from './views/files.js';
 
 const root = document.getElementById('app');
-const VIEWS = { login: renderLogin, sessions: renderSessions, chat: renderChat, terminal: renderTerminal, settings: renderSettings };
+const VIEWS = { login: renderLogin, sessions: renderSessions, chat: renderChat, terminal: renderTerminal, settings: renderSettings, codex: renderCodex, files: renderFiles };
 let cleanup = null;
 let renderId = 0;
 
 function parseRoute(hash) {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (parts[0] === 'codex' && /^[a-zA-Z0-9_-]{1,128}$/.test(parts[1] || '')) {
+    return parts[2] === 'files' ? { view: 'files', codexId: parts[1] } : { view: 'codex', id: parts[1] };
+  }
   if (parts[0] === 'login') return { view: 'login' };
   if (parts[0] === 'settings') return { view: 'settings' };
   if (parts[0] === 's' && parts[1]) {
     try {
-      return { view: parts[2] === 'term' ? 'terminal' : 'chat', name: decodeURIComponent(parts[1]) };
+      const view = parts[2] === 'term' ? 'terminal' : parts[2] === 'files' ? 'files' : 'chat';
+      return { view, name: decodeURIComponent(parts[1]) };
     } catch {
       // A malformed %-escape (e.g. a bare "%" from a stray share-sheet edit) throws instead
       // of just failing to decode: fall back to the sessions list rather than a blank screen.

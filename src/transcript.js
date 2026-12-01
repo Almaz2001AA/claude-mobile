@@ -77,6 +77,9 @@ function parseEntry(entry) {
   if (!entry || typeof entry !== 'object' || entry.isSidechain || entry.isMeta) return [];
   const content = entry.message && entry.message.content;
   const ts = entry.timestamp || null;
+  // After a context compaction Claude Code stores its (very long) summary as a user message;
+  // the terminal shows just a one-line marker, and so does the chat.
+  if (entry.isCompactSummary) return [{ kind: 'notice', id: entry.uuid, text: 'Контекст сжат — разговор продолжается', ts }];
   if (entry.type === 'user') return parseUser(entry, content, ts);
   if (entry.type === 'assistant') return parseAssistant(entry, content, ts);
   return [];

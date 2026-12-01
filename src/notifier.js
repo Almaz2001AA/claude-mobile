@@ -8,7 +8,7 @@ function wireNotifications({ status, push, viewers, telegram = null }) {
         .catch((err) => console.error('push error:', err.message));
     } else if (eventName === 'Notification' && entry.status === 'waiting_permission') {
       notice = { title: `⚠️ ${name}`, body: entry.message || 'Нужно разрешение' };
-      push.notify('permission', { ...notice, url })
+      push.notify('permission', { ...notice, url }, { skip: viewers.watchingEndpoints(name) })
         .catch((err) => console.error('push error:', err.message));
     }
     // Every event restarts (or clears) the delayed Telegram copy for this session.

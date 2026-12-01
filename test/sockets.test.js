@@ -136,3 +136,25 @@ test('chat: ignores status changes of other sessions', async () => {
   assert.equal(ws.sent.length, count);
   ws.close(1000);
 });
+
+test('chat ignores valid JSON messages that are not objects', () => {
+  const { status, viewers } = chatSetup();
+  const ws = new FakeWs();
+  attachChat(ws, { name: 'malformed', status, viewers });
+  try {
+    for (const raw of ['null', 'false', '42', '[]', '"text"']) {
+      assert.doesNotThrow(() => ws.emit('message', Buffer.from(raw)), raw);
+    }
+  } finally { ws.close(1000); }
+});
+
+test('terminal ignores valid JSON messages that are not objects', async () => {
+  await sessions.create('malformed', tmpDir());
+  const ws = new FakeWs();
+  attachTerminal(ws, { sessions, name: 'malformed', cols: 80, rows: 24 });
+  try {
+    for (const raw of ['null', 'false', '42', '[]', '"text"']) {
+      assert.doesNotThrow(() => ws.emit('message', Buffer.from(raw)), raw);
+    }
+  } finally { ws.close(1000); await sessions.kill('malformed'); }
+});

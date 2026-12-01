@@ -6,6 +6,7 @@ import { getEndpoint } from '../push.js';
 import { renderMarkdown, diffView, outputView } from '../rich.js';
 import { lineDiff } from '../diff.js';
 import { watchOthers } from '../others.js';
+import { downloadLink } from './files.js';
 
 const STATUS_TEXT = {
   working: '● Работает…',
@@ -15,9 +16,12 @@ const STATUS_TEXT = {
 
 // Body of a tool card (also shown in the permission box): a coloured diff for edits, the
 // command for Bash, raw input otherwise, followed by the tool's output when there is one.
-function toolBody(item) {
+function toolBody(item, name) {
   const input = item.input || {};
   const parts = [];
+  if (name && ['Write', 'Edit', 'MultiEdit'].includes(item.name) && input.file_path) {
+    parts.push(downloadLink(`/api/sessions/${encodeURIComponent(name)}`, input.file_path, `⬇ Скачать ${input.file_path.split('/').pop()}`, 'tool-download'));
+  }
   if (item.name === 'Edit') {
     parts.push(diffView(lineDiff(input.old_string || '', input.new_string || ''), input.file_path));
   } else if (item.name === 'MultiEdit' && Array.isArray(input.edits)) {
@@ -40,6 +44,7 @@ export function renderChat(root, { name }) {
   // so their parsed Markdown is built once and the same node reused.
   const rendered = new Map();
   let status = { status: 'idle', message: null };
+  let sending = false;
   const base = `/api/sessions/${name}`;
 
   const statusLine = h('div', { class: 'status-line' });
@@ -50,6 +55,7 @@ export function renderChat(root, { name }) {
   const quickChips = h('div', { class: 'quick-chips' });
   const textarea = h('textarea', { rows: '1', placeholder: 'Сообщение…', oninput: autoGrow });
   const fileInput = h('input', { type: 'file', hidden: true, onchange: upload });
+  const sendButton = h('button', { class: 'icon-btn', 'aria-label': 'Отправить', onclick: send }, '➤');
   const others = watchOthers(name);
 
   root.append(h('div', { class: 'screen' },
@@ -64,7 +70,7 @@ export function renderChat(root, { name }) {
       h('div', { class: 'composer-row' },
         h('button', { class: 'icon-btn', 'aria-label': 'Прикрепить файл', onclick: () => fileInput.click() }, '📎'),
         textarea,
-        h('button', { class: 'icon-btn', 'aria-label': 'Отправить', onclick: send }, '➤')),
+        sendButton),
       h('div', { class: 'composer-row keys' },
         h('button', { onclick: () => key('escape') }, 'Esc'),
         h('button', { class: 'danger', onclick: () => key('escape') }, 'Стоп')),
@@ -77,6 +83,7 @@ export function renderChat(root, { name }) {
 
   function itemView(item) {
     if (item.kind === 'user') return h('div', { class: 'bubble user' }, item.text);
+    if (item.kind === 'notice') return h('div', { class: 'notice' }, item.text);
     if (item.kind === 'assistant') {
       if (!rendered.has(item.id)) rendered.set(item.id, h('div', { class: 'bubble assistant md' }, renderMarkdown(item.text)));
       return rendered.get(item.id);
@@ -92,7 +99,7 @@ export function renderChat(root, { name }) {
           renderMessages();
         },
       }, `${open ? '▾' : '▸'} ${item.summary}${mark}`),
-      open ? toolBody(item) : null);
+      open ? toolBody(item, name) : null);
   }
 
   function renderMessages(forceBottom = false) {
@@ -175,7 +182,8 @@ export function renderChat(root, { name }) {
 
   async function send() {
     const text = textarea.value;
-    if (!text.trim() || !confirmSend()) return;
+    if (sending || !text.trim() || !confirmSend()) return;
+    sending = true; sendButton.disabled = true;
     textarea.disabled = true;
     try {
       await api('POST', `${base}/input`, { text });
@@ -185,6 +193,7 @@ export function renderChat(root, { name }) {
       toast(err.message);
     } finally {
       textarea.disabled = false;
+      sending = false; sendButton.disabled = false;
     }
   }
 

@@ -1,5 +1,5 @@
 import { h } from '../ui.js';
-import { api } from '../api.js';
+import { api, takeLoginDestination } from '../api.js';
 
 export function renderLogin(root) {
   const error = h('p', { class: 'error' });
@@ -11,7 +11,7 @@ export function renderLogin(root) {
       error.textContent = '';
       try {
         await api('POST', '/api/login', { pin: input.value });
-        location.hash = '#/';
+        location.hash = takeLoginDestination();
       } catch (err) {
         error.textContent = err.message;
         input.value = '';

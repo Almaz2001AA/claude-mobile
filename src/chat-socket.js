@@ -48,6 +48,7 @@ function attachChat(ws, { name, status, viewers, historyLimit = 200, tailInterva
     } catch {
       return;
     }
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
     if (msg.type === 'visibility') {
       viewers.update(ws, { visible: Boolean(msg.visible), endpoint: typeof msg.endpoint === 'string' ? msg.endpoint : null });
     }

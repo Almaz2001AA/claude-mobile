@@ -7,11 +7,13 @@ const { clampInt } = require('./util');
 const { sendJson, readJsonBody, serveFile, serveStatic } = require('./http');
 const { parseCookies, safeEqual } = require('./auth');
 const { saveUpload } = require('./uploads');
+const { listDir, recentFiles, sendDownload } = require('./files');
 const { readHistory } = require('./transcript');
 const { validateName } = require('./sessions');
 const { attachTerminal } = require('./terminal');
 const { attachChat } = require('./chat-socket');
 const { findOthers } = require('./others');
+const { registerCodexRoutes, attachCodexChat, wireCodexNotifications, CODEX_WS_RE } = require('./codex-routes');
 
 const COOKIE = 'cm_auth';
 const COOKIE_MAX_AGE = 30 * 24 * 3600;
@@ -22,10 +24,13 @@ const authCookie = (value, maxAge) => `${COOKIE}=${value}; HttpOnly; Secure; Sam
 
 function createApp(deps) {
   const { sessions, input, status, auth, push, viewers, recent, quick, favorites, paths, hookSecret, publicDir, vendorFiles = {}, allowedOrigin = null, heartbeatIntervalMs = 30000, procRoot = '/proc', telegram = null } = deps;
+  const { codex = null } = deps;
   const routes = [];
   const on = (method, pattern, handler, { open = false } = {}) => routes.push({ method, pattern, handler, open });
   const isAuthed = (req) => auth.verify(parseCookies(req.headers.cookie)[COOKIE]);
   const ok = (res) => sendJson(res, 200, { ok: true });
+  registerCodexRoutes(on, { codex, uploadsFile: paths?.codexUploads });
+  const stopCodexNotifications = wireCodexNotifications({ codex, push, viewers, telegram });
 
   on('POST', /^\/api\/login$/, async (req, res) => {
     const { pin } = await readJsonBody(req);
@@ -40,7 +45,12 @@ function createApp(deps) {
     ok(res);
   }, { open: true });
 
-  on('GET', /^\/api\/me$/, (req, res) => ok(res));
+  // Called on every app start: renewing the cookie here keeps a phone that uses the app at
+  // least once a month logged in for good, instead of asking for the PIN every 30 days.
+  on('GET', /^\/api\/me$/, (req, res) => {
+    res.setHeader('set-cookie', authCookie(auth.issue(), COOKIE_MAX_AGE));
+    ok(res);
+  });
 
   on('GET', /^\/api\/sessions$/, async (req, res) => {
     const list = await sessions.list();
@@ -90,6 +100,7 @@ function createApp(deps) {
   on('GET', /^\/api\/recent-cwds$/, (req, res) => sendJson(res, 200, recent.list()));
 
   on('GET', /^\/api\/quick$/, (req, res) => sendJson(res, 200, quick.list()));
+
 
   on('PUT', /^\/api\/quick$/, async (req, res) => {
     const { items, reset } = await readJsonBody(req);
@@ -165,6 +176,26 @@ function createApp(deps) {
     sendJson(res, 201, { path: file });
   });
 
+  // Browsing and downloading are limited to the session's own folder (see src/files.js).
+  const sessionRoot = async (name) => {
+    validateName(name);
+    const cwd = await sessions.cwd(name);
+    if (!cwd) throw new UserError('Сессия не найдена', 404);
+    return cwd;
+  };
+
+  on('GET', /^\/api\/sessions\/(?<name>[^/]+)\/files$/, async (req, res, p, url) => {
+    sendJson(res, 200, await listDir(await sessionRoot(p.name), url.searchParams.get('path') || ''));
+  });
+
+  on('GET', /^\/api\/sessions\/(?<name>[^/]+)\/files\/recent$/, async (req, res, p) => {
+    sendJson(res, 200, await recentFiles(await sessionRoot(p.name)));
+  });
+
+  on('GET', /^\/api\/sessions\/(?<name>[^/]+)\/download$/, async (req, res, p, url) => {
+    await sendDownload(res, await sessionRoot(p.name), url.searchParams.get('path') || '');
+  });
+
   on('GET', /^\/api\/telegram$/, (req, res) => {
     if (!telegram) return sendJson(res, 200, { available: false });
     sendJson(res, 200, { available: true, configured: telegram.configured(), ...telegram.settings() });
@@ -215,7 +246,9 @@ function createApp(deps) {
   }, { open: true });
 
   async function handle(req, res) {
-    const url = new URL(req.url, 'http://localhost');
+    let url;
+    try { url = new URL(req.url, 'http://localhost'); }
+    catch { return sendJson(res, 400, { error: 'Некорректный URL' }); }
     try {
       for (const route of routes) {
         if (route.method !== req.method) continue;
@@ -299,10 +332,23 @@ function createApp(deps) {
     socket.on('error', () => socket.destroy());
     try {
       const url = new URL(req.url, 'http://localhost');
-      const match = url.pathname.match(WS_PATH_RE);
+      const codexMatch = url.pathname.match(CODEX_WS_RE);
+      const match = codexMatch || url.pathname.match(WS_PATH_RE);
       if (!match || !isAuthed(req) || !originAllowed(req)) {
         socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         socket.destroy();
+        return;
+      }
+      if (codexMatch) {
+        if (!codex) throw new UserError('Codex app-server недоступен', 503);
+        const id = codexMatch[1];
+        const initial = await codex.open(id);
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          ws.on('error', () => ws.terminate());
+          ws.isAlive = true;
+          ws.on('pong', () => { ws.isAlive = true; });
+          attachCodexChat(ws, { codex, id, viewers, initial });
+        });
         return;
       }
       const [, kind, name] = match;
@@ -339,6 +385,8 @@ function createApp(deps) {
   // closed, server.close() waits for them to disconnect on their own, which can hang
   // indefinitely with a phone attached.
   function close(cb) {
+    stopCodexNotifications();
+    codex?.close();
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     for (const ws of wss.clients) ws.terminate();
     if (typeof server.closeAllConnections === 'function') server.closeAllConnections();

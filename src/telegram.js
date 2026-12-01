@@ -105,9 +105,9 @@ class TelegramNotifier {
     this.pending.set(name, timer);
   }
 
-  format(name, { title, body }) {
+  format(name, { title, body, url }) {
     const lines = [title, body];
-    if (this.origin) lines.push(`${this.origin}/#/s/${name}/chat`);
+    if (this.origin) lines.push(`${this.origin}${url || `/#/s/${name}/chat`}`);
     return lines.filter(Boolean).join('\n');
   }
 

@@ -21,11 +21,20 @@ class InputSender {
     this.sessions = sessions;
     this.enterDelayMs = enterDelayMs;
     this.bufferCounter = 0;
+    this.sendQueues = new Map();
   }
 
   async sendText(name, text) {
     if (typeof text !== 'string' || !text.trim()) throw new UserError('Пустое сообщение');
     const target = this.sessions.target(name);
+    const previous = this.sendQueues.get(target) || Promise.resolve();
+    const pending = previous.catch(() => {}).then(() => this._sendText(target, text));
+    this.sendQueues.set(target, pending);
+    try { await pending; }
+    finally { if (this.sendQueues.get(target) === pending) this.sendQueues.delete(target); }
+  }
+
+  async _sendText(target, text) {
     // A long single-line argument can blow past the OS argv size limit (spawn E2BIG); route it
     // through a tmux buffer just like multi-line text instead of passing it as a send-keys argument.
     if (text.includes('\n') || text.length > MAX_INLINE_CHARS) {

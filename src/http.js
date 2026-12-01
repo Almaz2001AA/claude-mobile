@@ -71,7 +71,7 @@ function serveFile(res, file) {
       'content-length': stat.size,
       'cache-control': 'no-cache',
     });
-    fs.createReadStream(file).pipe(res);
+    fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
   });
 }
 

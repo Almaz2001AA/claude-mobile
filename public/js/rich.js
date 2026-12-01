@@ -18,7 +18,7 @@ function inlineNodes(nodes) {
   });
 }
 
-async function copy(text) {
+export async function copy(text) {
   try {
     await navigator.clipboard.writeText(text);
     toast('Скопировано');

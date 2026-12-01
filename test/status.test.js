@@ -87,3 +87,19 @@ test('remove forgets a session', () => {
   store.remove('c');
   assert.deepEqual(store.get('c'), { status: 'idle' });
 });
+
+test('StopFailure clears working after an API error and preserves transcript link', () => {
+  const store = newStore();
+  store.applyHook('claude-video', { hook_event_name: 'UserPromptSubmit', transcript_path: '/t/video.jsonl' });
+  store.applyHook('claude-video', { hook_event_name: 'StopFailure' });
+  assert.equal(store.get('video').status, 'idle');
+  assert.equal(store.get('video').transcriptPath, '/t/video.jsonl');
+});
+
+test('SessionEnd clears a stale working or permission status', () => {
+  const store = newStore();
+  store.applyHook('claude-tg', { hook_event_name: 'Notification', notification_type: 'permission_prompt', message: 'Permission needed' });
+  store.applyHook('claude-tg', { hook_event_name: 'SessionEnd' });
+  assert.equal(store.get('tg').status, 'idle');
+  assert.equal(store.get('tg').message, null);
+});

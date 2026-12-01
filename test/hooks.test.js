@@ -156,3 +156,10 @@ test('notify.js posts over a unix socket when ~/.config/claude-mobile/env sets C
   assert.equal(received[0].body.tmuxSession, 'claude-unixhook');
   server.close();
 });
+
+test('installer subscribes to API failure and session shutdown', () => {
+  const settings = mergeHooks({}, 'STATUS');
+  for (const event of ['StopFailure', 'SessionEnd']) {
+    assert.ok(settings.hooks[event]?.some(group => group.hooks.some(hook => hook.command === 'STATUS')), event);
+  }
+});

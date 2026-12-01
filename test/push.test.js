@@ -128,4 +128,5 @@ test('wireNotifications sends stop and permission pushes', () => {
   assert.deepEqual([...calls[0].opts.skip], ['https://1']);
   assert.equal(calls[1].kind, 'permission');
   assert.equal(calls[1].payload.body, 'Claude needs your permission to use Bash');
+  assert.deepEqual([...calls[1].opts.skip], ['https://1']);
 });

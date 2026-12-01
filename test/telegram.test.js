@@ -112,3 +112,10 @@ test('a Telegram API error surfaces as a user-visible error', async () => {
   tg.fetch = async () => ({ ok: false, status: 401 });
   await assert.rejects(tg.send('x'), (err) => err.status === 502 && /401/.test(err.message));
 });
+
+test('Codex reminders use their conversation route', async () => {
+  const { tg, sent, fire } = setup();
+  tg.onEvent('codex:thread-id', { title: 'Codex', body: 'Ждёт ответа', url: '/#/codex/thread-id' });
+  await fire();
+  assert.match(sent[0].body.text, /https:\/\/host\/#\/codex\/thread-id$/);
+});

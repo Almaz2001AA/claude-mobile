@@ -52,3 +52,13 @@ test('saveUpload rejects oversize and empty bodies and leaves no file', async ()
   await assert.rejects(saveUpload(Readable.from([]), dir, { filename: 'a.png' }), UserError);
   assert.deepEqual(fs.readdirSync(dir), []);
 });
+
+test('simultaneous same-name uploads retain both files without deleting the winner', async () => {
+  const dir = tmpDir();
+  const results = await Promise.allSettled(['first','second','third'].map(text =>
+    saveUpload(Readable.from([Buffer.from(text)]), dir, { filename: 'image.jpg', now })));
+  assert.ok(results.every(result => result.status === 'fulfilled'), JSON.stringify(results));
+  const files = results.map(result => result.value);
+  assert.equal(new Set(files).size, 3);
+  assert.deepEqual(files.map(file => fs.readFileSync(file,'utf8')), ['first','second','third']);
+});
