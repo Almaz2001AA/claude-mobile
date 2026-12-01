@@ -10,6 +10,17 @@ iPhone — no App Store, no Mac, no build step required.
 > The web client is plain ES modules served straight from `public/`. There is
 > nothing to bundle or compile.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/03-chat.png" width="180" alt="Chat"><br><sub>Chat — transcript, tool cards, diffs</sub></td>
+    <td align="center"><img src="docs/screenshots/02-sessions.png" width="180" alt="Sessions"><br><sub>Sessions list</sub></td>
+    <td align="center"><img src="docs/screenshots/04-terminal.png" width="180" alt="Terminal"><br><sub>Terminal (tmux attach)</sub></td>
+    <td align="center"><img src="docs/screenshots/05-settings.png" width="180" alt="Settings"><br><sub>Settings &amp; notifications</sub></td>
+  </tr>
+</table>
+
 ## Features
 
 - **Chat** — the live conversation from Claude Code's transcript: Markdown,
