@@ -51,6 +51,15 @@ const EN = {
   'Подключаюсь к Tailscale…': 'Connecting to Tailscale…',
   'Жду подключения VPN, чтобы открыть Claude.': 'Waiting for the VPN so Claude can load.',
   'Проверьте, что Tailscale включён на устройстве.': 'Make sure Tailscale is enabled on this device.',
+  'Тема': 'Theme',
+  'Авто': 'Auto',
+  'Светлая': 'Light',
+  'Тёмная': 'Dark',
+  'Переподключаюсь…': 'Reconnecting…',
+  'В сети': 'Online',
+  'Поиск по чату…': 'Search chat…',
+  'Поиск': 'Search',
+  'Ничего не найдено': 'Nothing found',
 
   // --- login ---
   'Войти': 'Log in',

@@ -2,12 +2,18 @@ import { h, toast } from '../ui.js';
 import { api } from '../api.js';
 import { pushSupported, isStandalone, getSubscription, enablePush, disablePush, updatePrefs, loadPrefs } from '../push.js';
 import { t, getLang, setLang } from '../i18n.js';
+import { getTheme, setTheme } from '../theme.js';
 
 export function renderSettings(root) {
   const prefs = loadPrefs();
   const langRow = h('div', { class: 'lang-row' },
     h('button', { class: getLang() === 'ru' ? 'active' : '', onclick: () => setLang('ru') }, 'Русский'),
     h('button', { class: getLang() === 'en' ? 'active' : '', onclick: () => setLang('en') }, 'English'));
+  const themeModes = [['auto', t('Авто')], ['light', t('Светлая')], ['dark', t('Тёмная')]];
+  const themeButtons = themeModes.map(([mode, label]) => h('button', { onclick: () => { setTheme(mode); markTheme(); } }, label));
+  const themeRow = h('div', { class: 'lang-row' }, ...themeButtons);
+  function markTheme() { const cur = getTheme(); themeButtons.forEach((b, i) => { b.className = themeModes[i][0] === cur ? 'active' : ''; }); }
+  markTheme();
   const state = h('p', { class: 'hint' });
   const stopBox = h('input', { type: 'checkbox' });
   const permissionBox = h('input', { type: 'checkbox' });
@@ -192,6 +198,8 @@ export function renderSettings(root) {
       h('a', { href: '#/', class: 'icon-btn', 'aria-label': t('Назад') }, '‹'),
       h('h1', {}, t('Настройки'))),
     h('div', { class: 'scroll settings' },
+      h('h2', {}, t('Тема')),
+      themeRow,
       h('h2', {}, t('Язык')),
       langRow,
       h('h2', {}, t('Уведомления')),

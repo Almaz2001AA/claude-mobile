@@ -1,6 +1,6 @@
 import { Terminal } from '/vendor/xterm.mjs';
 import { FitAddon } from '/vendor/addon-fit.mjs';
-import { h, sessionHeader } from '../ui.js';
+import { h, sessionHeader, connectionBanner } from '../ui.js';
 import { connectWs } from '../ws.js';
 import { watchOthers } from '../others.js';
 import { t } from '../i18n.js';
@@ -24,7 +24,7 @@ function saveFontSize(size) {
 
 export function renderTerminal(root, { name }) {
   const container = h('div', { class: 'terminal' });
-  const offline = h('div', { class: 'offline', hidden: true }, t('Нет связи…'));
+  const conn = connectionBanner();
   const term = new Terminal({
     fontSize: loadFontSize(),
     fontFamily: 'Menlo, monospace',
@@ -44,7 +44,7 @@ export function renderTerminal(root, { name }) {
 
   // The banner changes the terminal's height when it appears or goes away.
   const others = watchOthers(name, () => refit());
-  root.append(h('div', { class: 'screen' }, sessionHeader(name, 'term'), others.el, offline, container, keybar));
+  root.append(h('div', { class: 'screen' }, sessionHeader(name, 'term'), others.el, conn.el, container, keybar));
   term.open(container);
   fit.fit();
 
@@ -52,7 +52,7 @@ export function renderTerminal(root, { name }) {
   const socket = connectWs(() => `/ws/term/${name}?cols=${term.cols}&rows=${term.rows}`, {
     onMessage: (data) => term.write(data),
     onStatus(state) {
-      offline.hidden = state !== 'offline';
+      conn.set(state);
       if (state === 'gone') {
         term.write(`\r\n\x1b[33m[${t('Сессия завершена')}]\x1b[0m\r\n`);
         // Give the message a moment on screen before leaving, like chat does with its toast.

@@ -45,3 +45,25 @@ export function sessionHeader(name, active) {
       h('a', { href: `#/s/${name}/term`, class: active === 'term' ? 'active' : '' }, t('Терминал')),
       h('a', { href: `#/s/${name}/files`, class: active === 'files' ? 'active' : '' }, t('Файлы'))));
 }
+
+// A small banner for a view's live socket state: an amber pulsing "Reconnecting…" while the
+// socket is down (it retries on its own), and a brief green "Online" when it comes back.
+export function connectionBanner() {
+  const el = h('div', { class: 'conn-banner', hidden: true });
+  let hideTimer;
+  function set(state) {
+    clearTimeout(hideTimer);
+    if (state === 'offline') {
+      el.className = 'conn-banner reconnecting';
+      el.textContent = t('Переподключаюсь…');
+      el.hidden = false;
+    } else if (state === 'open' && !el.hidden) {
+      el.className = 'conn-banner online';
+      el.textContent = t('В сети');
+      hideTimer = setTimeout(() => { el.hidden = true; }, 1800);
+    } else {
+      el.hidden = true;
+    }
+  }
+  return { el, set };
+}

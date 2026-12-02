@@ -1,5 +1,6 @@
 import { h } from './ui.js';
 import { t } from './i18n.js';
+import { applyTheme, getTheme } from './theme.js';
 import { api } from './api.js';
 import { renderLogin } from './views/login.js';
 import { renderSessions } from './views/sessions.js';
@@ -108,6 +109,8 @@ function syncHeight() {
 window.visualViewport?.addEventListener('resize', syncHeight);
 window.addEventListener('resize', syncHeight);
 syncHeight();
+
+applyTheme(getTheme());
 
 window.addEventListener('hashchange', render);
 

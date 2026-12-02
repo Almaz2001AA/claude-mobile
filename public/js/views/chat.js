@@ -1,4 +1,4 @@
-import { h, toast, sessionHeader } from '../ui.js';
+import { h, toast, sessionHeader, connectionBanner } from '../ui.js';
 import { api } from '../api.js';
 import { connectWs } from '../ws.js';
 import { ChatModel } from '../chat-model.js';
@@ -38,6 +38,13 @@ function toolBody(item, name) {
   return h('div', { class: 'tool-body' }, parts);
 }
 
+function itemText(item) {
+  if (item.kind === 'user' || item.kind === 'assistant' || item.kind === 'notice') return item.text || '';
+  const input = JSON.stringify(item.input || '');
+  const result = item.result ? (item.result.text || '') : '';
+  return (item.summary || '') + ' ' + (item.name || '') + ' ' + input + ' ' + result;
+}
+
 export function renderChat(root, { name }) {
   const model = new ChatModel();
   const expanded = new Set();
@@ -49,7 +56,14 @@ export function renderChat(root, { name }) {
   const base = `/api/sessions/${name}`;
 
   const statusLine = h('div', { class: 'status-line' });
-  const offline = h('div', { class: 'offline', hidden: true }, t('Нет связи…'));
+  const searchInput = h('input', { class: 'chat-search-input', placeholder: t('Поиск по чату…'), oninput: () => renderMessages() });
+  const searchRow = h('div', { class: 'chat-search', hidden: true }, searchInput);
+  const searchToggle = h('button', { class: 'icon-btn', 'aria-label': t('Поиск'), onclick: () => {
+    searchRow.hidden = !searchRow.hidden;
+    if (searchRow.hidden) { searchInput.value = ''; renderMessages(); } else searchInput.focus();
+  } }, '🔍');
+  const statusRow = h('div', { class: 'status-row' }, statusLine, searchToggle);
+  const conn = connectionBanner();
   const messages = h('div', { class: 'messages' });
   const moreBtn = h('button', { class: 'more', onclick: loadMore }, t('Загрузить ещё'));
   const permissionBox = h('div', { class: 'permission', hidden: true });
@@ -61,9 +75,10 @@ export function renderChat(root, { name }) {
 
   root.append(h('div', { class: 'screen' },
     sessionHeader(name, 'chat'),
-    statusLine,
+    statusRow,
+    searchRow,
     others.el,
-    offline,
+    conn.el,
     messages,
     permissionBox,
     h('div', { class: 'composer' },
@@ -107,6 +122,12 @@ export function renderChat(root, { name }) {
     const nearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 80;
     if (!model.available) {
       messages.replaceChildren(h('p', { class: 'empty' }, t('История недоступна — используйте вкладку «Терминал». Она появится у сессий, запущенных после установки хуков.')));
+      return;
+    }
+    const q = searchInput.value.trim().toLowerCase();
+    if (q) {
+      const hits = model.list.filter((it) => itemText(it).toLowerCase().includes(q));
+      messages.replaceChildren(...(hits.length ? hits.map(itemView) : [h('p', { class: 'empty' }, t('Ничего не найдено'))]));
       return;
     }
     messages.replaceChildren(...(model.hasMore ? [moreBtn] : []), ...model.list.map(itemView));
@@ -264,7 +285,7 @@ export function renderChat(root, { name }) {
       }
     },
     onStatus(state) {
-      offline.hidden = state !== 'offline';
+      conn.set(state);
       if (state === 'open') {
         getEndpoint().then((endpoint) => {
           cachedEndpoint = endpoint;
