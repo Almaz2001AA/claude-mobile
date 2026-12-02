@@ -48,6 +48,9 @@ const EN = {
   'Сессии': 'Sessions',
   'Настройки': 'Settings',
   'Повторить': 'Retry',
+  'Подключаюсь к Tailscale…': 'Connecting to Tailscale…',
+  'Жду подключения VPN, чтобы открыть Claude.': 'Waiting for the VPN so Claude can load.',
+  'Проверьте, что Tailscale включён на устройстве.': 'Make sure Tailscale is enabled on this device.',
 
   // --- login ---
   'Войти': 'Log in',

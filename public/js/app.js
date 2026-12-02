@@ -56,6 +56,49 @@ async function render() {
   cleanup = VIEWS[route.view](root, route) || null;
 }
 
+// --- Connectivity guard -----------------------------------------------------
+// The PWA shell is cached by the service worker, so it still opens when the
+// Tailscale VPN is down — but every /api call then fails. Rather than flash a
+// broken screen, wait for the server to answer first, THEN boot the app. Each
+// probe is a request to the *.ts.net host, which is also what makes iOS
+// "VPN On Demand" bring the tunnel up — so the VPN connects before Claude loads.
+function guardSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function serverReachable() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    // Any HTTP response (even 401) proves the server answered, so the VPN is up.
+    // Only a network error or a timeout means the server is unreachable.
+    await fetch('/api/me', { cache: 'no-store', credentials: 'same-origin', signal: controller.signal });
+    clearTimeout(timer);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitForServer() {
+  if (await serverReachable()) return;
+  const subtitle = h('p', {}, t('Жду подключения VPN, чтобы открыть Claude.'));
+  const overlay = h('div', { class: 'net-guard' },
+    h('div', { class: 'net-guard-spinner' }),
+    h('h2', {}, t('Подключаюсь к Tailscale…')),
+    subtitle);
+  root.replaceChildren(overlay);
+  let waited = 0;
+  for (;;) {
+    await guardSleep(1500);
+    if (await serverReachable()) { overlay.remove(); return; }
+    waited += 1500;
+    // If the VPN still isn't up after ~10s, On Demand may not be configured —
+    // nudge the user to turn Tailscale on manually. Probing keeps going.
+    if (waited >= 10000) subtitle.textContent = t('Проверьте, что Tailscale включён на устройстве.');
+  }
+}
+
 // iOS doesn't shrink 100dvh when the keyboard opens; track the visual viewport instead.
 function syncHeight() {
   const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
@@ -75,4 +118,4 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-render();
+waitForServer().then(render);
